@@ -419,13 +419,14 @@ export const elFeed = {
 
   ladeboksHealth: () => get<FeedLadeboksHealthResponse>("/api/v1/ladeboks/health", {}, []),
 
-  /* ---------- kampagner (Black Friday / Black Week) ---------- */
+  /* ---------- kampagner (begivenheder og løbende tilbud) ---------- */
 
   /**
    * Kampagneregistrets tilbud for en begivenhed (fx `black-friday-2026`): `active` sorteret efter beregnet
    * værdi, `ended` til arkivet. Embargo (validFrom) og udløb regnes i feedet på dansk dato; feedet sender
    * `el-feed:campaigns` ved dansk midnat og efter et deploy af registret. Tal og ord er feedets — skriv dem aldrig af.
+   * Uden `event`: alle begivenheder og løbende tilbud; `supplier` (feedets slug) giver ét selskabs tilbud og historik.
    */
-  campaigns: (p: { event: string; product?: "el" | "gas" | "ladeboks" }) =>
+  campaigns: (p: { event?: string; supplier?: string; product?: "el" | "gas" | "ladeboks" } = {}) =>
     get<FeedCampaignsResponse>("/api/v1/campaigns", p, [FEED_TAGS.campaigns]),
 };

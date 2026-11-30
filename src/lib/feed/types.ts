@@ -219,6 +219,25 @@ export interface FeedSupplierCost {
  */
 export type FeedOfferKind = "intro" | "rebate" | "intro_rebate";
 
+export interface FeedProductOriginGuarantee {
+  kind: "guarantee" | "addon" | "other";
+  /** "vind", "sol", "vand", "sol og vind" … som selskabet skriver det */
+  energy: string | null;
+  /** "Danmark", "Norden", "Europa" … som selskabet skriver det */
+  origin: string | null;
+  /** "100 %" eller selskabets egen andel */
+  coverage: string | null;
+  /** Den almindelige aftale hos samme selskab uden garantier (produkt-slug) */
+  baseProductSlug: string | null;
+  /** Merpris i øre/kWh inkl. moms, kun når selskabet selv oplyser den */
+  addonOreInclVat: number | null;
+  note: string;
+  /** Ordret fra selskabets side */
+  quote: string;
+  sourceUrl: string;
+  verifiedAt: string;
+}
+
 export interface FeedProduct {
   rank: number;
   id: number;
@@ -268,6 +287,12 @@ export interface FeedProduct {
   /** Andel vedvarende energi, 0..1, som selskabet har indberettet den. */
   sustainableShare: number | null;
   /**
+   * Oprindelsesgarantier for netop denne aftale, læst på selskabets egen side (citat og dato).
+   * Null betyder »ikke dokumenteret« — ikke »nej«. `kind: "other"`: navnet lyder som garantier,
+   * men selskabet beskriver noget andet (fx klimakompensation); tæller aldrig som garantier.
+   */
+  originGuarantee: FeedProductOriginGuarantee | null;
+  /**
    * Hvor aftalen kommer fra. "elpris": indberettet til Forsyningstilsynets portal, som alt
    * andet. "partner": et tilbud, selskabet giver via sitets eget link — vilkårene er læst på
    * selskabets tilbudsside (`offerUrl`), ikke på elpris.dk. Skal mærkes på siden.
@@ -310,6 +335,8 @@ export interface FeedArea {
   precision?: "address" | "postcode" | "area" | "region";
   /** Adressen som Danmarks Adresseregister skriver den, når `address=` blev fundet; ellers null. */
   addressLabel?: string | null;
+  /** Postnummerets bynavn (»Randers C«), når `zip=` blev givet; ellers null. Valgfri (26. nov. 2026). */
+  city?: string | null;
 }
 
 export interface FeedListMeta {
@@ -2639,7 +2666,7 @@ export interface FeedLadeboksHealthResponse {
 }
 
 /* ------------------------------------------------------------------ */
-/* Kampagner (Black Friday / Black Week): GET /api/v1/campaigns?event= */
+/* Kampagner (begivenheder og løbende tilbud): GET /api/v1/campaigns   */
 /* ------------------------------------------------------------------ */
 
 export type FeedCampaignKind = "oneOff" | "monthlyCredit" | "freeFees" | "gift" | "bundle";
@@ -2673,6 +2700,7 @@ export interface FeedCampaignFreeFeesDetail {
 
 export interface FeedCampaign {
   id: string;
+  /** Begivenheden (»black-friday-2026«) eller »loebende« for et tilbud uden for en begivenhed. */
   event: string;
   /** `slug` er null for et selskab, feedet ikke kender; navnet er sitenes stavemåde. */
   supplier: { slug: string | null; name: string; logoUrl: string | null; advisory: FeedAdvisory | null };
@@ -2699,7 +2727,10 @@ export interface FeedCampaign {
   /** Selskabets egne ord om udbetalingen, uden cifre. */
   payoutWording: string;
   validFrom: string;
+  /** Selskabets egen frist; null, når selskabet ikke nævner en. */
   validTo: string | null;
+  /** Sidste dag, tilbuddet stod på selskabets side, når det er væk før eller uden en `validTo`; ellers null. */
+  endedOn: string | null;
   eligibility: string;
   binding: string;
   offerUrl: string;
@@ -2729,7 +2760,8 @@ export interface FeedCampaignHighlight {
 }
 
 export interface FeedCampaignsResponse {
-  event: string;
+  /** Null, når svaret går på tværs af begivenheder (kald uden `event`). */
+  event: string | null;
   /** Dansk dato, svaret er regnet for. */
   today: string;
   product: "el" | "gas" | "ladeboks" | null;
@@ -2737,7 +2769,7 @@ export interface FeedCampaignsResponse {
   staleAfterHours: number;
   /** Aktive tilbud i grupper: rabat i kroner efter valueKr (højest først), så gratis perioder efter måneder (flest først), så pakker. */
   active: FeedCampaign[];
-  /** Udløbne tilbud (arkivet), nyeste slutdato først. */
+  /** Udløbne tilbud (arkivet), nyeste sidste dag først (`endedOn`, ellers `validTo`). */
   ended: FeedCampaign[];
   /** `invalid` er poster i registret, der ikke bestod valideringen (sendes aldrig). */
   counts: { active: number; ended: number; stale: number; invalid: number };

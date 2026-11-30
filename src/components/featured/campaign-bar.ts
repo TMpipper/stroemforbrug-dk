@@ -71,9 +71,17 @@ export function campaignBarData(
   };
 }
 
-/** Bjælkens tekst uden »Annonce« og knap: »Black Week: 600 kr. i velkomstrabat hos OK – til og med søndag 29. november«. */
-export function campaignBarText(d: CampaignBarData): string {
-  return `${d.label}: ${d.amount} i velkomstrabat hos ${d.supplierName} – til og med ${d.deadline}`;
+/** Bjælken nævner først fristen, når der er så få dage tilbage — en frist måneder ude er støj i én linje (ejeren 30. nov. 2026). */
+export const BAR_DEADLINE_DAYS = 14;
+
+/**
+ * Bjælkens tekst uden »Annonce« og knap: »Nye elkunder: 500 kr. i velkomstrabat hos OK« — og med fristen i de sidste
+ * BAR_DEADLINE_DAYS dage (en kort kampagne som Black Week har den derfor hele vejen): »… – til og med søndag 29. november«.
+ */
+export function campaignBarText(d: CampaignBarData, today: string = danishToday()): string {
+  const base = `${d.label}: ${d.amount} i velkomstrabat hos ${d.supplierName}`;
+  const daysLeft = Math.round((Date.parse(`${d.validTo}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  return daysLeft <= BAR_DEADLINE_DAYS ? `${base} – til og med ${d.deadline}` : base;
 }
 
 /** »29. nov.« for en ÅÅÅÅ-MM-DD-dato — kortets korte frist. */

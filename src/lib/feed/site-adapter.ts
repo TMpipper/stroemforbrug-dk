@@ -33,6 +33,17 @@ export interface SiteAdapter {
    */
   defaults?: {
     period?: 6 | 12;
+    /**
+     * Rækker pr. visning i listen (udeladt = PAGE_SIZE, 20). Knappen henter én portion mere ad gangen.
+     * Elselskab.dk: 10 (23. nov. 2026) — hver række er tekst, der står ordret på søstrene, og
+     * novemberopdateringen behandlede siderne som kopier af hinanden.
+     */
+    pageSize?: number;
+    /**
+     * Rækkerne i blokken "Selskaber vi fraråder" tegnes først, når læseren åbner den (udeladt =
+     * false: de står i HTML'en, sammenfoldet). Begrundelserne står ens på alle søstre.
+     */
+    advisedLazy?: boolean;
     filters?: {
       priceTypes?: ("fast" | "variabel")[];
       settlementTypes?: ("faktisk" | "aconto")[];
@@ -40,6 +51,8 @@ export interface SiteAdapter {
       hideRestricted?: boolean;
     };
   };
+  /** Sitets egne ord i sammenligningen — se WidgetCopy. Udeladt = feedets ordlyd. */
+  copy?: Partial<WidgetCopy>;
   /**
    * Naturgas — kun sites med gassammenligningen (components/gas-comparison/). Udeladt = ingen
    * knapper. `goHref` får feedets `trackingSlug` (feedets slug + "-gas") og svarer med sitets
@@ -77,6 +90,48 @@ export interface SiteAdapter {
  * Rækkens tilbud, som `ladeboks.goHref` får det. Skrevet ud her, så kontrakten ikke importerer
  * noget; de fælles komponenter laver det med `goOfferOf()` i ladeboks-compare.ts.
  */
+/**
+ * Ordene i den fælles sammenligning, som et site kan skrive selv (23. nov. 2026). Funktionen er
+ * den samme på alle søstre — tal, etiketter, knapper og regler — men forklaringerne og rækkernes
+ * sætninger stod ordret ens på Elselskab.dk, Elpriser.dk og Billigste-elselskab.nu, og efter
+ * novemberopdateringen viste Google kun én af dem pr. søgning. Udeladt nøgle = feedets ordlyd
+ * (components/comparison/copy.ts). Tal og datoer kommer færdigformaterede; skriv aldrig et tal ind.
+ */
+export interface WidgetCopy {
+  /** Afsnittet under listens overskrift. */
+  headingIntro: string;
+  /** "Sådan er tallene regnet": overskrift, afsnit (det sidste slutter med linket) og linkets tekst. */
+  methodTitle: string;
+  methodParagraphs: (v: { areaLabel: string; spotMonth: string | null }) => string[];
+  methodLink: string;
+  /** Under "Få link på e-mail" på et selskab uden aftale. */
+  leadNote: string;
+  /** Rækkens linjer under tallene. */
+  supplierPart: string;
+  paymentFee: (v: { fee: string; method: string }) => string;
+  rebate: (v: { kr: string }) => string;
+  withoutRebate: (v: { kr: string }) => string;
+  afterIntro: (v: { until: string; next: string; prices: { energy: string; kind: "tillæg" | "elpris"; subscription: string; annual: string } | null }) => string;
+  introUnknownSuccessor: string;
+  /** Foran begrundelsen på en række, der er billigere end den med "Billigst lige nu". */
+  whyNotLead: string;
+  /** Forklaringen øverst i blokken med frarådede selskaber (før linket). */
+  advisedIntro: string;
+  /** Filterpanelet (selve knapperne og etiketterne er fælles, `data-shared-label`): noten under periodevalget og den sidste sætning nederst. */
+  periodNote: string;
+  filterAdvisoryNote: string;
+  /**
+   * De fremhævede kort (components/featured/): sætningen efter "Annonce: …" (selve mærket er
+   * lovpligtigt og fælles). `featuredBelowLead` står foran `featuredSorted`, når sammenligningen
+   * står længere nede; uden for sammenligningen er linket fælles, og kun `featuredSorted` er sitets.
+   */
+  featuredBelowLead: string;
+  featuredSorted: string;
+  /** "Største velkomstrabat lige nu": underrubrikken og slutsætningen ved en kontant rabat. */
+  topPickLede: (v: { partners: string; supplier: string }) => string;
+  rebateClosing: string;
+}
+
 export interface LadeboksGoOffer {
   /** Feedets tilbuds-id ("ok-ladepakke-leje"). Kun til logning — vælg aldrig link efter id'et. */
   id: string;

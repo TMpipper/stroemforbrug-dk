@@ -65,6 +65,31 @@ export interface CompareRow {
   trustpilot: { score: number; reviews: number } | null;
   /** Hele regningen over den valgte periode, inkl. moms. */
   allInKr: number;
+  /**
+   * Aftalens post i feedets garantiregister, slanket til det, sammenligningen viser (24. nov. 2026).
+   * Udeladt = ældre feed eller site; så kan filteret »Kun aftaler med oprindelsesgarantier« ikke vælges.
+   */
+  originGuarantee?: CompareOriginGuarantee | null;
+}
+
+/** "guarantee": med i prisen · "addon": kan vælges til (prisen er uden) · "other": lyder sådan, men er noget andet. */
+export interface CompareOriginGuarantee {
+  kind: "guarantee" | "addon" | "other";
+  energy: string | null;
+  origin: string | null;
+}
+
+/** Følger der dokumenterede oprindelsesgarantier med i aftalens pris? Kun "guarantee" tæller — et tilvalg er ikke med i prisen. */
+export function hasOriginGuarantee(p: { originGuarantee?: CompareOriginGuarantee | null }): boolean {
+  return p.originGuarantee?.kind === "guarantee";
+}
+
+/** »vind fra Danmark«, »sol og vind«, »fra Europa« — som selskabet selv skriver det; null, når intet står. */
+export function originGuaranteeText(g: CompareOriginGuarantee): string | null {
+  const energy = g.energy?.trim() || null;
+  const origin = g.origin?.trim() || null;
+  if (energy && origin) return `${energy} fra ${origin}`;
+  return energy ?? (origin ? `fra ${origin}` : null);
 }
 
 /** Feedets DTO oversat til den form, logikken her arbejder på. */
@@ -97,6 +122,7 @@ export function fromFeed(p: FeedEstimateProduct): CompareRow {
         ? { score: p.supplier.trustpilot.trustScore, reviews: p.supplier.trustpilot.reviewCount }
         : null,
     allInKr: p.estimate.totalInclVat,
+    originGuarantee: p.originGuarantee ? { kind: p.originGuarantee.kind, energy: p.originGuarantee.energy, origin: p.originGuarantee.origin } : null,
   };
 }
 
@@ -152,6 +178,8 @@ export interface CompareFilters {
   offerTypes: OfferFilter[];
   /** Skjul aftaler med en betingelse (fagforening, studiekort, feriebolig). */
   hideRestricted: boolean;
+  /** Kun aftaler med oprindelsesgarantier i prisen (feedets garantiregister). Standard: fra. */
+  onlyOriginGuarantees: boolean;
 }
 
 /**
@@ -169,6 +197,7 @@ export const DEFAULT_FILTERS: CompareFilters = {
   settlementTypes: ["faktisk", "aconto"],
   offerTypes: ["introtilbud", "velkomstrabat"],
   hideRestricted: true,
+  onlyOriginGuarantees: false,
 };
 
 /**
@@ -218,6 +247,7 @@ export function filterProducts<T extends CompareRow>(rows: T[], f: CompareFilter
     if (offers.length && !offers.some((o) => f.offerTypes.includes(o))) return false;
 
     if (f.hideRestricted && p.restricted) return false;
+    if (f.onlyOriginGuarantees && !hasOriginGuarantee(p)) return false;
     return true;
   });
 }
@@ -405,11 +435,13 @@ export function scopeText(
   periodMonths = 12,
   /** Når kun én pristype er med i sammenligningen, siger omfanget det: "variable elaftaler". */
   kind: PriceTypeFilter | null = null,
+  /** Filteret »Kun aftaler med oprindelsesgarantier« er slået til — så siger omfanget det. */
+  guaranteesOnly = false,
 ): string {
   const n = (v: number) => Math.round(v).toLocaleString("da-DK");
   const periode = periodMonths === 12 ? "" : ` regnet over ${periodMonths} måneder`;
   const what = kind === "variabel" ? "variable elaftaler" : kind === "fast" ? "fastprisaftaler" : "elaftaler";
-  return `af de ${n(offers)} ${what} uden betingelser fra ${n(suppliers)} elselskaber uden anmærkninger i ${areaLabel} ved ${n(kwh)} kWh om året${periode}`;
+  return `af de ${n(offers)} ${what}${guaranteesOnly ? " med oprindelsesgarantier i prisen" : ""} uden betingelser fra ${n(suppliers)} elselskaber uden anmærkninger i ${areaLabel} ved ${n(kwh)} kWh om året${periode}`;
 }
 
 /** Den ene pristype, et filter har ladet stå — eller null, når begge (eller ingen) er med. */
@@ -429,10 +461,13 @@ export function scopeForRows<T extends CompareRow>(
   kwh: number,
   periodMonths: number,
   priceTypes?: readonly PriceTypeFilter[],
+  guaranteesOnly = false,
 ): string {
   const kind = singlePriceType(priceTypes);
-  const pool = rows.filter((r) => isClean(r) && !r.restricted && (!kind || (r.type === "fixed" ? "fast" : "variabel") === kind));
-  return scopeText(pool.length, new Set(pool.map((r) => r.supplierSlug)).size, areaLabel, kwh, periodMonths, kind);
+  const pool = rows.filter(
+    (r) => isClean(r) && !r.restricted && (!kind || (r.type === "fixed" ? "fast" : "variabel") === kind) && (!guaranteesOnly || hasOriginGuarantee(r)),
+  );
+  return scopeText(pool.length, new Set(pool.map((r) => r.supplierSlug)).size, areaLabel, kwh, periodMonths, kind, guaranteesOnly);
 }
 
 const MONTHS_DA = [

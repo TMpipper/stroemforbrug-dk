@@ -3,7 +3,7 @@ import { getPrices, REFERENCE_KWH } from "@/lib/prices";
 import { formatKr } from "@/lib/format";
 import { CircleCheck } from "lucide-react";
 import CompanyLogo from "@/components/ui/CompanyLogo";
-import { campaignBarData, campaignBarText, danishToday } from "@/components/featured/campaign-bar";
+import { campaignBarData, danishToday } from "@/components/featured/campaign-bar";
 import { elFeed } from "@/lib/feed/client";
 
 /**
@@ -120,7 +120,10 @@ async function campaignCta() {
                 {data.amount} i velkomstrabat hos {data.supplierName}
               </h2>
             </div>
-            <p className="mt-3 text-base leading-relaxed text-white/80">{campaignBarText(data)}.</p>
+            {/* Båndet beholder fristen hele kampagnen; kun bjælken over headeren udelader den indtil de sidste dage (ejeren 30. nov. 2026). */}
+            <p className="mt-3 text-base leading-relaxed text-white/80">
+              {data.label}: {data.amount} i velkomstrabat hos {data.supplierName} – til og med {data.deadline}.
+            </p>
             <ul className="mt-4 space-y-1.5 text-base text-white/90" aria-label="Tilbuddet">
               <li className="flex items-start gap-2">
                 <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-price-cheap" aria-hidden />
