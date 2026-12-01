@@ -7,7 +7,7 @@
  */
 export const PARTNERS: Record<string, string> = {
   "altid-energi": "altid-energi",
-  "sef-energi": "sef-energi",
+  // SEF Energi: aftalen ophørte 30. november 2026 (selskabet forlod Trackwise) — vises som alle andre uden aftale.
   ewii: "ewii",
   aura: "aura",
   ok: "ok",
