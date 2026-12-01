@@ -359,12 +359,21 @@ export function sortProducts<T extends CompareRow>(rows: T[], mode: SortMode): T
  *    have markedets laveste pris — og så er det stadig ikke det, vi kalder billigst.
  *    Omfanget på badget siger "uden anmærkninger", og det skal passe.
  *
+ * Koster to kvalificerede aftaler præcis det samme, bærer den badget, der står først i listen sorteret efter pris
+ * (`sortProducts(…, "billigst")`): højeste Trustpilot-score, når begge har nok anmeldelser, ellers navnet.
+ *
  * Returnerer aftalens `id`, eller null hvis ingen kvalificerer sig.
  */
 export function cheapestBadgeId(rows: CompareRow[]): string | null {
   const eligible = rows.filter((p) => isClean(p) && isLastingDeal(p));
   if (!eligible.length) return null;
-  return eligible.reduce((a, b) => (priceOf(b) < priceOf(a) ? b : a)).id;
+  /*
+   * Ved præcis samme pris afgør listens egen rækkefølge (Trustpilot fra grænsen for antal anmeldelser, så navn) — aldrig
+   * den rækkefølge, rækkerne tilfældigvis kom i. 30. nov. 2026 kostede Altid Energi og Enkel Energi det samme på øren:
+   * listen og sidens tekst satte Altid først (Trustpilot 4,5 mod 3,8), men badget sad på Enkel lige under, fordi feedet
+   * sendte den først (ejeren: »we have to choose Altid Energi... not Enkel Energi«).
+   */
+  return sortProducts(eligible, "billigst")[0]!.id;
 }
 
 /* ------------------------------------------------------------------ */

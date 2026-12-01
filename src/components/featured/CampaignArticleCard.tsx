@@ -26,7 +26,7 @@ interface Props {
   logoSrc?: string;
   /**
    * Kun annonceoplysningen under knappen (én kort linje), uden kampagnens vilkårslinje — til et site,
-   * der ikke vil have oplysningsbokse i brødteksten (Elpriser.dk). Fristen står stadig over beløbet.
+   * der ikke vil have oplysningsbokse i brødteksten (Elpriser.dk). Fristen står over beløbet i dens sidste dage (BAR_DEADLINE_DAYS).
    */
   compact?: boolean;
   /**
@@ -41,8 +41,8 @@ interface Props {
 }
 
 /**
- * Kampagnekortet i artiklerne: et sort annoncekort med selskabets logo, »Annonce«, kampagnen og
- * fristen, velkomstrabatten i stort, feedets beregnede mærke (`highlight`: mærke + afgrænsende linje,
+ * Kampagnekortet i artiklerne: et sort annoncekort med selskabets logo, »Annonce«, kampagnen (og
+ * fristen, når den er nær: campaign-bar.ts `deadlineNear`), velkomstrabatten i stort, feedets beregnede mærke (`highlight`: mærke + afgrænsende linje,
  * kun når feedet sender det), én hvid knap og vilkårene —
  * KUN mens feedets fremhævede plads har en aktiv kampagne (samme data og regler som CampaignBar).
  * Ellers tegnes intet: ingen tom boks, intet layoutskift.
@@ -68,15 +68,16 @@ export default async function CampaignArticleCard({
   area = "791",
 }: Props) {
   if (placement === "article-end" && bodyWords !== undefined && bodyWords < CAMPAIGN_END_CARD_MIN_WORDS) return null;
+  const today = danishToday();
   let data: CampaignBarData | null = null;
   try {
-    data = campaignBarData(await elFeed.featured({ area }), supplierSlug, danishToday());
+    data = campaignBarData(await elFeed.featured({ area }), supplierSlug, today);
   } catch {
     return null;
   }
   if (!data) return null;
   const href = `${goPath ?? `/go/${supplierSlug}/`}?pl=${encodeURIComponent(placement)}`;
-  return <CampaignArticleCardView data={data} href={href} siteName={siteName} logoSrc={logoSrc} placement={placement} compact={compact} wrapperClassName={wrapperClassName} />;
+  return <CampaignArticleCardView data={data} today={today} href={href} siteName={siteName} logoSrc={logoSrc} placement={placement} compact={compact} wrapperClassName={wrapperClassName} />;
 }
 
 const CARD: CSSProperties = {
@@ -92,6 +93,7 @@ const P: CSSProperties = { margin: 0 };
 /** Selve kortet — ren gengivelse af `data`, så det kan testes uden feedet. */
 export function CampaignArticleCardView({
   data,
+  today,
   href,
   siteName,
   logoSrc,
@@ -100,6 +102,8 @@ export function CampaignArticleCardView({
   wrapperClassName,
 }: {
   data: CampaignBarData;
+  /** Den danske dato ved renderingen (ÅÅÅÅ-MM-DD): afgør, om fristen er nær nok til at stå på kortet. Udeladt = i dag. */
+  today?: string;
   href: string;
   siteName: string;
   logoSrc?: string;
@@ -107,7 +111,7 @@ export function CampaignArticleCardView({
   compact?: boolean;
   wrapperClassName?: string;
 }) {
-  const t = campaignCardTexts(data);
+  const t = campaignCardTexts(data, today);
   const logo = logoSrc ?? data.logoUrl;
   const card = (
     <aside

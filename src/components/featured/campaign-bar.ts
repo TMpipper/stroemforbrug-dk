@@ -71,8 +71,17 @@ export function campaignBarData(
   };
 }
 
-/** Bjælken nævner først fristen, når der er så få dage tilbage — en frist måneder ude er støj i én linje (ejeren 30. nov. 2026). */
+/**
+ * Bjælken og artikelkortet nævner først fristen, når der er så få dage tilbage — en frist måneder ude er støj
+ * (ejeren 30. nov. 2026 om bjælkens »til og med 16. marts«, 1. dec. 2026 om kortets »Kun til 16. marts«; appens kort har samme regel).
+ */
 export const BAR_DEADLINE_DAYS = 14;
+
+/** Er fristen så nær, at den nævnes? Højst BAR_DEADLINE_DAYS danske dage før `validTo` — en kort kampagne som Black Week har den derfor hele vejen. */
+export function deadlineNear(validTo: string, today: string = danishToday()): boolean {
+  const daysLeft = Math.round((Date.parse(`${validTo}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  return daysLeft <= BAR_DEADLINE_DAYS;
+}
 
 /**
  * Bjælkens tekst uden »Annonce« og knap: »Nye elkunder: 500 kr. i velkomstrabat hos OK« — og med fristen i de sidste
@@ -80,8 +89,7 @@ export const BAR_DEADLINE_DAYS = 14;
  */
 export function campaignBarText(d: CampaignBarData, today: string = danishToday()): string {
   const base = `${d.label}: ${d.amount} i velkomstrabat hos ${d.supplierName}`;
-  const daysLeft = Math.round((Date.parse(`${d.validTo}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
-  return daysLeft <= BAR_DEADLINE_DAYS ? `${base} – til og med ${d.deadline}` : base;
+  return deadlineNear(d.validTo, today) ? `${base} – til og med ${d.deadline}` : base;
 }
 
 /** »29. nov.« for en ÅÅÅÅ-MM-DD-dato — kortets korte frist. */
@@ -89,13 +97,20 @@ export function shortDateLabel(iso: string): string {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString("da-DK", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
+/** »29. november« for en ÅÅÅÅ-MM-DD-dato — kortets frist, måneden skrevet ud. */
+export function dayMonthLabel(iso: string): string {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("da-DK", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
 /**
- * Artikelkortets (CampaignArticleCard.tsx) linjer — alle regnet af `data`: »Black Week · Kun til 29. nov.«
+ * Artikelkortets (CampaignArticleCard.tsx) linjer — alle regnet af `data`: »Nye elkunder«, og med fristen i dens sidste
+ * BAR_DEADLINE_DAYS dage (som bjælken; en kort kampagne har den hele vejen): »Black Week · Kun til 29. november«
+ * (måneden skrevet ud siden 30. nov. 2026: sitenes frist-kontrol læser »Kun til <dag>. <måned>« og holder den op mod feedets frist)
  * (vises med store bogstaver via CSS), »i velkomstrabat, når du skifter til OK«.
  */
-export function campaignCardTexts(d: CampaignBarData): { eyebrow: string; line: string } {
+export function campaignCardTexts(d: CampaignBarData, today: string = danishToday()): { eyebrow: string; line: string } {
   return {
-    eyebrow: `${d.label} · Kun til ${shortDateLabel(d.validTo)}`,
+    eyebrow: deadlineNear(d.validTo, today) ? `${d.label} · Kun til ${dayMonthLabel(d.validTo)}` : d.label,
     line: `i velkomstrabat, når du skifter til ${d.supplierName}`,
   };
 }

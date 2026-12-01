@@ -106,12 +106,19 @@ export interface WidgetCopy {
   methodLink: string;
   /** Under "Få link på e-mail" på et selskab uden aftale. */
   leadNote: string;
-  /** Rækkens linjer under tallene. */
+  /**
+   * Rækkens ord om tilbud og gebyrer. Siden 30. nov. 2026 er rækken slank: på selve rækken står kun `rebate`,
+   * `afterIntroShort` og `introUnknownSuccessor` (én linje hver — at prisen bygger på et tilbud, må aldrig gemmes bag et
+   * klik). `paymentFee` og `afterIntro` står under »Vis detaljer«. `supplierPart` og `withoutRebate` vises ikke længere
+   * (detaljernes tabel bærer elselskabets del og prisen år to); nøglerne er blevet, så et site med egne ord stadig typer.
+   */
   supplierPart: string;
   paymentFee: (v: { fee: string; method: string }) => string;
   rebate: (v: { kr: string }) => string;
   withoutRebate: (v: { kr: string }) => string;
   afterIntro: (v: { until: string; next: string; prices: { energy: string; kind: "tillæg" | "elpris"; subscription: string; annual: string } | null }) => string;
+  /** Rækkens ene linje om et introtilbud: hvornår det slutter, og hvad aftalen koster bagefter. */
+  afterIntroShort: (v: { until: string; prices: { energy: string; kind: "tillæg" | "elpris"; subscription: string } | null }) => string;
   introUnknownSuccessor: string;
   /** Foran begrundelsen på en række, der er billigere end den med "Billigst lige nu". */
   whyNotLead: string;
@@ -128,6 +135,7 @@ export interface WidgetCopy {
   featuredBelowLead: string;
   featuredSorted: string;
   /** "Største velkomstrabat lige nu": underrubrikken og slutsætningen ved en kontant rabat. */
+  /** `supplier` er selskabet med den største rabat — ved lighed alle navnene (»OK og AURA«), så sætningen skal kunne bære flere. */
   topPickLede: (v: { partners: string; supplier: string }) => string;
   rebateClosing: string;
 }
