@@ -27,7 +27,7 @@ import WhoHowWhy from "@/components/marketing/WhoHowWhy";
 import AuthorBox from "@/components/marketing/AuthorBox";
 import { applianceMotif } from "@/lib/visuals/defaults";
 import BestTimeToday, { isAlwaysOn } from "@/components/appliance/BestTimeToday";
-import AppPromo from "@/components/app-promo/AppPromo";
+import AppBand from "@/components/app-popup/AppBand";
 import { getBothToday } from "@/lib/hourly-today";
 import { withCurrentYear } from "@/lib/format";
 
@@ -342,9 +342,10 @@ export default async function AppliancePage({
           moreLabel={hub ? `Alle i ${cat.label.toLowerCase()}` : "Alle apparater"}
         />
       </article>
-      {/* Appens ene enhed på apparatsiden (ejeren 22. nov. 2026: ~4 promoer pr. side): båndet før FAQ'en. */}
+      {/* Appens bånd før FAQ'en (ejeren 22. nov. 2026) — fra 3. dec. 2026 med bundbjælke, smart-banner og laptop-popup, som lægger sig
+          over siden i stedet for at tage OK's pladser. */}
       <div className="container-site pb-16 md:pb-24">
-        <AppPromo variant="band" placement="apparat-tail" context={appContext} />
+        <AppBand placement="apparat-tail" context={appContext} />
       </div>
       <FaqBand faqs={faqs} />
       <WhoHowWhy path={`/${data.slug}/`} prices={prices} sources={sources} />

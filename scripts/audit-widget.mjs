@@ -12,8 +12,10 @@
  *  5. Elpriser.dk-appens promo (ejerens app-undtagelse 19. okt. 2026, el-feed components/app-promo) står, hvor
  *     den skal: én stribe på hver apparatside og på /varmepumpe/, /beregner/, /elpriser/ og elbil-guiden; et bånd
  *     på de tunge apparater; ingen promo over beregnerens elaftale (data-calculator-deal), intet bånd/kort over
- *     skifte-CTA'en (data-switch-cta) og ingen promo under eller inde i PartnerCta (data-partner-cta); Safaris
- *     smart-banner kun på sider med striben og på /app/. (audit-app-promo vogter resten: antal, links, cifre.)
+ *     skifte-CTA'en (data-switch-cta) og ingen promo under eller inde i PartnerCta (data-partner-cta). Fra 3. dec. 2026
+ *     (ejeren: appen på alle sider, gerne med popup) har alle sider uden for NO_APP en promo, og hver side med en promo —
+ *     undtagen /app/ — præcis én laptop-popup, én bundbjælke og Safaris smart-banner. (audit-app-promo vogter resten:
+ *     antal, links, cifre.)
  *
  * Kører efter `next build` (postbuild / npm run audit).
  */
@@ -40,6 +42,9 @@ let appliances = 0, iframes = 0, strips = 0, bands = 0;
 const STRIP_PAGES = new Set(["/", "/varmepumpe/", "/varmepumpe/luft-til-vand/", "/varmepumpe/luft-til-luft/", "/beregner/", "/elpriser/", "/hvad-koster-det-at-lade-en-elbil/",
   "/husstand/", "/husstand/1-person/", "/husstand/2-personer/", "/husstand/familie/", "/husstand/med-varmepumpe/", "/stromslugere/", "/gennemsnitligt/",
   "/standby/", "/sparetips/", "/spare-paa-stroemmen/", "/hvad-koster-en-kwh/", "/apparater/"]);
+// Sider uden appens promo: de juridiske (app-promo.config.json noPromo) og søgesiden.
+const NO_APP = new Set([...JSON.parse(readFileSync(join(ROOT, "scripts/app-promo.config.json"), "utf8")).noPromo.map((p) => `${p}/`), "/soeg/"]);
+let overlayPages = 0;
 const lastIndex = (text, re) => { let i = -1; for (const m of text.matchAll(re)) i = m.index; return i; };
 for (const f of files) {
   const html = readFileSync(f, "utf8");
@@ -71,7 +76,7 @@ for (const f of files) {
   strips += hasStrip ? 1 : 0;
   bands += hasBand ? 1 : 0;
   if (STRIP_PAGES.has(path) && !hasStrip) fail(`${path}: appens stribe mangler`);
-  // Apparatsiderne: ét bånd før FAQ'en og ingen stribe/popup (ejeren 22. nov. 2026).
+  // Apparatsiderne: ét bånd før FAQ'en og ingen stribe (ejeren 22. nov. 2026).
   if (appliancePaths.has(path) && !hasBand) fail(`${path}: appens bånd mangler på apparatsiden`);
   if (appliancePaths.has(path) && hasStrip) fail(`${path}: appens stribe står stadig på apparatsiden — kun båndet (22. nov. 2026)`);
   const partnerCta = body.search(/\sdata-partner-cta=/);
@@ -83,12 +88,18 @@ for (const f of files) {
     if (lastCalcDeal >= 0 && p.i < lastCalcDeal) fail(`${path}: appens ${p.v} står over beregnerens elaftale`);
     if (p.v !== "strip" && lastSwitch >= 0 && p.i < lastSwitch) fail(`${path}: appens ${p.v} står over skifte-CTA'en`);
   }
+  // 3. dec. 2026 (ejeren: »push the elpriser.dk app … on all the pages maybe with popup«, OK står, hvor det står).
+  const hasPromo = promos.length > 0;
+  if (!hasPromo && !NO_APP.has(path)) fail(`${path}: appens promo mangler — alle sider har den fra 3. dec. 2026`);
+  const overlays = hasPromo && path !== "/app/" ? 1 : 0;
+  overlayPages += overlays;
   const popups = (body.match(/\sdata-app-promo="popup"/g) ?? []).length;
-  if (hasStrip && popups !== 1) fail(`${path}: ${popups} laptop-popup(s) ved appens stribe, ventede 1`);
-  if (!hasStrip && popups) fail(`${path}: laptop-popup uden appens stribe`);
+  if (popups !== overlays) fail(`${path}: ${popups} laptop-popup(s), ventede ${overlays}`);
+  const bars = (body.match(/\sdata-app-promo="bar"/g) ?? []).length;
+  if (bars !== overlays) fail(`${path}: ${bars} bundbjælke(r), ventede ${overlays}`);
   const banner = /<meta[^>]+name="apple-itunes-app"/.test(html);
-  if (banner && !hasStrip && path !== "/app/") fail(`${path}: Safaris smart-banner uden appens stribe`);
-  if (path === "/app/" && !banner) fail("/app/: Safaris smart-banner mangler på app-siden");
+  if (hasPromo && !banner) fail(`${path}: Safaris smart-banner mangler ved appens promo`);
+  if (!hasPromo && banner) fail(`${path}: Safaris smart-banner uden appens promo`);
 
   const familyLinks = (html.match(/data-family-link/g) ?? []).length;
   if (familyLinks < 2) fail(`${path}: familielinket til Elpriser.dk mangler i header/footer (${familyLinks})`);
@@ -100,4 +111,4 @@ if (!/frame-src https:\/\/elpriser\.dk/.test(cfg)) fail("next.config.ts: frame-s
 if (!existsSync(join(ROOT, "src/components/widget/ElpriserWidget.tsx"))) fail("src/components/widget/ElpriserWidget.tsx mangler (feed-sync)");
 
 if (errors.length) { console.error(`audit-widget: ${errors.length} fejl`); for (const e of errors.slice(0, 40)) console.error(`  ✗ ${e}`); process.exit(1); }
-console.log(`audit-widget: ok — ${appliances} apparatsider med tidspunkt-blok, ${iframes} Elpriser.dk-kort, familielink på alle sider; appens stribe på ${strips} sider, bånd på ${bands}.`);
+console.log(`audit-widget: ok — ${appliances} apparatsider med tidspunkt-blok, ${iframes} Elpriser.dk-kort, familielink på alle sider; appens stribe på ${strips} sider, bånd på ${bands}; popup, bundbjælke og smart-banner på ${overlayPages}.`);

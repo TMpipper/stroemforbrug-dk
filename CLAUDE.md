@@ -59,12 +59,18 @@ npm run prices         # udskriver byggets priser fra feedet
   ingen `data-app-promo` (det er en linje, ikke en promo). Telefon → butikken (`tidspunkt:store`, Google Play via `data-android-href`),
   computer → `/app/` (`tidspunkt:app-page`). Grund: `apparat-top` gav flest app-klik (14 af 42, 25. okt.–24. nov.), før den blev fjernet
   22. nov. Mål `tidspunkt` mod den i Vercel Analytics efter 2–3 uger.
+- **3. dec. 2026 (ejeren: »push the elpriser.dk app … on all the pages maybe with popup«, mens OK står, hvor det står; appen nr. 4 i
+  Utilities)**: alle sider undtagen `noPromo`, `/soeg/` og `/app/` har laptop-popup'en, kittets bundbjælke (iPhone/Android) og Safaris
+  smart-banner. Apparat- og modelsider via `src/components/app-popup/AppBand.tsx` (båndet før FAQ'en med `bar` + `AppSmartBanner` +
+  `AppPopup`; `apparat-tail`, `model-tail`), kategorihubs via `AppStrip` efter tabellen (`kategori-tail`). OK's flader (kampagnebjælken,
+  `CampaignCard`, `PartnerCta`) og beregnerens elaftale er ikke flyttet; popup'en viger, mens en af dem er på skærmen.
 - Aldrig en promo over beregnerens elaftale (`data-calculator-deal`), intet bånd/kort over `SwitchCta` (`data-switch-cta`), og ingen promo
   under/inde i `PartnerCta` (`data-partner-cta`). Sitet har ingen pengesider; en fremtidig sammenligningsside skal bære `data-comparison`
   (config `comparisonMarker`) og stå i config `money`.
 - `/app/` (»App til strømforbrug«): hvornår vask, opvask og elbil skal køre. Ingen tal i teksten, aldrig appens forbrugsskærm, ingen påstand om,
   at appen måler læserens eget forbrug.
-- Audits: `audit-app-promo` (postbuild + `npm run audit`), `audit-widget` §5 (placeringerne ovenfor + banner kun på stribesider og `/app/`),
+- Audits: `audit-app-promo` (postbuild + `npm run audit`), `audit-widget` §5 (placeringerne ovenfor; promo på alle sider uden for `noPromo` og
+  `/soeg/`, og popup + bundbjælke + smart-banner på hver side med en promo undtagen `/app/`),
   `/app/` er hub (ikke apparat) i `audit-widget`/`audit-unique`/`audit-seo`, og med i `audit-mobile`.
 
 ## Data layer
@@ -91,7 +97,7 @@ npm run prices         # udskriver byggets priser fra feedet
 - Byggesten: `marketing/{PageHero,FaqBand,FaqList,WhoHowWhy,AuthorBox,Breadcrumb,Wave,EditorByline,SectionHeading}`, `ui/{Table,Callout,Chip,Badge,CheckList}`, `visuals/*` (kodetegnede motiver, `lib/visuals/defaults.ts`).
 - Apparatside `[apparat]/page.tsx`: PageHero (Forside › Apparater › kategori › apparat, H1 fra `headingFor`) → QuickAnswer → nøgletal →
   `ForbrugBeregner` (`calcModel`, priser som props, DK1/DK2) → `PriceBasis` → **`BestTimeToday`** (window / always-on / use-time) → prosa
-  (`renderWith` + `wrapTables`) → `ApplianceInsights` → energimærker (kun `hasEuLabel`) → modeller → »Flere i <kategori>« → `AppPromo band`
+  (`renderWith` + `wrapTables`) → `ApplianceInsights` → energimærker (kun `hasEuLabel`) → modeller → »Flere i <kategori>« → `AppBand`
   → `FaqBand` → `WhoHowWhy` (den ENE kildeliste) → `AuthorBox`.
 - Kategorihubs `/apparater/[kategori]/` (fra 3 udgivne apparater; i sitemap og i headerens »Apparater«-menu), finderen `/apparater/` (filter + kategoriankre), søgning `/soeg/`. Apparatsiden har »På denne side« (`PageToc`) med ankrene `beregner`, `bedste-tidspunkt`, `forbrug`, `energimaerker`, `modeller`, `relaterede`, `spoergsmaal`.
 - `isPublished()` = `isLive()` (dansk dag) siden 22. nov. 2026.

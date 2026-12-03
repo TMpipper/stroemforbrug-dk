@@ -20,6 +20,8 @@ import PriceBasis from "@/components/content/PriceBasis";
 import FaqBand from "@/components/marketing/FaqBand";
 import WhoHowWhy from "@/components/marketing/WhoHowWhy";
 import AuthorBox from "@/components/marketing/AuthorBox";
+import AppBand from "@/components/app-popup/AppBand";
+import { isAlwaysOn } from "@/components/appliance/BestTimeToday";
 
 /**
  * Modelsiden: /<apparat>/<model>/ (ejeren 22. nov. 2026). Producentens målte watt står som de er; kWh om året,
@@ -279,6 +281,10 @@ export default async function ModelPage({ params }: { params: Params }) {
         </p>
       </article>
 
+      {/* Appen (ejeren 3. dec. 2026: på alle sider): samme bånd som apparatsiden, med bundbjælke, smart-banner og laptop-popup. */}
+      <div className="container-site pb-16 md:pb-24">
+        <AppBand placement="model-tail" context={isAlwaysOn(parent) ? "generic" : "cheapest-hours"} />
+      </div>
       <FaqBand faqs={faqs} />
       <WhoHowWhy path={path} prices={prices} sources={m.sources} />
       <AuthorBox />

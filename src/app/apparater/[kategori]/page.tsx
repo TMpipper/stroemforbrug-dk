@@ -16,6 +16,7 @@ import { getPrices, tokenPrices } from "@/lib/prices";
 import { formatKr, formatPrice, withCurrentYear } from "@/lib/format";
 import { pageMeta } from "@/lib/pages";
 import { applianceMotif } from "@/lib/visuals/defaults";
+import AppStrip from "@/components/app-popup/AppStrip";
 import type { ApplianceData } from "@/lib/types";
 
 /**
@@ -191,6 +192,8 @@ export default async function KategoriPage({ params }: { params: Promise<{ kateg
           </table>
         </div>
         <PriceBasis prices={prices} />
+        {/* Appen (ejeren 3. dec. 2026: på alle sider): striben efter tabellen, med bundbjælke, smart-banner og laptop-popup. */}
+        <AppStrip placement="kategori-tail" context={shiftable.length ? "cheapest-hours" : "generic"} className="mt-8" />
 
         {others.length ? (
           <nav aria-label="Andre kategorier" className="mt-12">

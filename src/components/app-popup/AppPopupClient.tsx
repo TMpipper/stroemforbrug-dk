@@ -31,7 +31,9 @@ function send(action: string) {
 /**
  * Viser popup'en på store skærme med mus, når læseren har været på siden i otte sekunder eller er rullet én
  * skærm ned. Skjules, mens sidens eget app-bånd, footeren eller et indtastningsfelt er i brug, så der aldrig
- * står to app-flader på skærmen. Lukkes med × eller Escape; lukningen huskes i to uger.
+ * står to app-flader på skærmen — og mens et partnertilbud er på skærmen (OK's kampagnekort og PartnerCta,
+ * beregnerens elaftale), så popup'en aldrig dækker det (ejeren 3. dec. 2026: OK skal stå, hvor det står).
+ * Lukkes med × eller Escape; lukningen huskes i to uger.
  */
 export default function AppPopupClient({ children, closeLabel, closeIcon }: { children: ReactNode; closeLabel: string; closeIcon: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -59,7 +61,9 @@ export default function AppPopupClient({ children, closeLabel, closeIcon }: { ch
       setBlocked(inView.size > 0);
     });
     document
-      .querySelectorAll('[data-app-promo]:not([data-app-promo="popup"]):not([data-app-promo="bar"]), footer')
+      .querySelectorAll(
+        '[data-app-promo]:not([data-app-promo="popup"]):not([data-app-promo="bar"]), footer, [data-partner-cta], [data-campaign-card], [data-calculator-deal]',
+      )
       .forEach((el) => io.observe(el));
 
     const isField = (el: EventTarget | null) => el instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
