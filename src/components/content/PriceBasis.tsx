@@ -17,6 +17,7 @@ export default function PriceBasis({ prices, className = "" }: { prices: SitePri
       data-dk2={marginal.dk2.krPerKwh.toFixed(2)}
       data-dk={marginal.dk.toFixed(2)}
       data-month={marginal.month}
+      data-day={marginal.day ?? undefined}
       data-prices-updated={PRICES_UPDATED}
       data-cheapest-dk1={deals.DK1.cheapest?.marginalKrPerKwh.toFixed(2)}
       data-cheapest-dk2={deals.DK2.cheapest?.marginalKrPerKwh.toFixed(2)}

@@ -48,6 +48,24 @@ export function danishMonth(isoMonthOrDate: string): string {
   return `${MONTHS[(m ?? 1) - 1]} ${y}`;
 }
 
+/**
+ * Prisens grundlag i en parentes (ejeren 3. dec. 2026: dagens pris på alle sider): »snit for 3. december 2026«, når
+ * prisen er døgnets gennemsnit af timepriserne — ellers månedens skøn, »december 2026«.
+ */
+export function priceWhen(t: { month: string; day?: string | null }): string {
+  return t.day ? `snit for ${danishDate(t.day)}` : danishMonth(t.month);
+}
+
+/** »dagens« eller »månedens« — foran »elpris«/»marginalpris« i sætninger, der regner med prisen. */
+export function pricePeriodWord(t: { day?: string | null }): "dagens" | "månedens" {
+  return t.day ? "dagens" : "månedens";
+}
+
+/** »i dag« eller »i december 2026« — til sætninger, der siger, hvornår prisen gælder. */
+export function priceIn(t: { month: string; day?: string | null }): string {
+  return t.day ? "i dag" : `i ${danishMonth(t.month)}`;
+}
+
 /** "2026-10-11" → "11. oktober 2026" */
 export function danishDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);

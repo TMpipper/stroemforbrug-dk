@@ -7,7 +7,7 @@ import { breadcrumbSchema, faqSchema, articleSchema } from "@/lib/schema";
 import QuickAnswer from "@/components/content/QuickAnswer";
 import SwitchCta from "@/components/marketing/SwitchCta";
 import PriceBasis from "@/components/content/PriceBasis";
-import { withCurrentYear, formatKr, formatPrice, formatKrExact, danishMonth } from "@/lib/format";
+import { withCurrentYear, formatKr, formatPrice, formatKrExact, priceWhen } from "@/lib/format";
 import { pageMeta } from "@/lib/pages";
 import { getPrices, tokenPrices, savingPerKwh, type SitePrices } from "@/lib/prices";
 import PageHero from "@/components/marketing/PageHero";
@@ -22,7 +22,7 @@ const PATH = "/hvad-koster-det-at-lade-en-elbil/";
 export const metadata: Metadata = {
   title: withCurrentYear("Hvad koster det at lade en elbil? (2026) → Pris pr. km"),
   description:
-    "Hvad koster det at lade en elbil derhjemme? Se prisen for en fuld opladning og pr. kilometer ved månedens marginalpris, og forskellen til offentlig ladning.",
+    "Hvad koster det at lade en elbil derhjemme? Se prisen for en fuld opladning og pr. kilometer ved dagens marginalpris, og forskellen til offentlig ladning.",
   alternates: { canonical: `${SITE_CONFIG.url}${PATH}` },
 };
 
@@ -70,7 +70,7 @@ function faqsFor(p: SitePrices) {
   const f = figures(p);
   const { t } = f;
   return [
-    { question: "Hvad koster det at lade en elbil derhjemme?", answer: `Med marginalprisen ${formatPrice(t.dk1)} kr./kWh (Vestdanmark, ${danishMonth(t.month)}) koster en fuld opladning ${formatKr(f.fullCharge(30, t.dk1))}-${formatKr(f.fullCharge(70, t.dk1))} kr. for et batteri på 30-70 kWh, inkl. et ladetab på ca. 12 %. På den billigste rene, varige aftale (${formatPrice(f.cheapestMarginal)} kr./kWh) er det ${formatKr(f.fullCharge(30, f.cheapestMarginal))}-${formatKr(f.fullCharge(70, f.cheapestMarginal))} kr.` },
+    { question: "Hvad koster det at lade en elbil derhjemme?", answer: `Med marginalprisen ${formatPrice(t.dk1)} kr./kWh (Vestdanmark, ${priceWhen(t)}) koster en fuld opladning ${formatKr(f.fullCharge(30, t.dk1))}-${formatKr(f.fullCharge(70, t.dk1))} kr. for et batteri på 30-70 kWh, inkl. et ladetab på ca. 12 %. På den billigste rene, varige aftale (${formatPrice(f.cheapestMarginal)} kr./kWh) er det ${formatKr(f.fullCharge(30, f.cheapestMarginal))}-${formatKr(f.fullCharge(70, f.cheapestMarginal))} kr.` },
     { question: "Hvad koster det pr. km at køre elbil?", answer: `En elbil bruger typisk 15-20 kWh pr. 100 km. Ved ${formatPrice(t.dk1)} kr./kWh koster det ${formatKrExact(f.perKm(t.dk1) * 15 / 17)}-${formatKrExact(f.perKm(t.dk1) * 20 / 17)} kr. pr. km inkl. ladetab — mod ca. ${formatKrExact(f.petrolPerKm)} kr. pr. km for en benzinbil (${PETROL_L_PER_100KM.toString().replace(".", ",")} l/100 km ved ${formatKrExact(PETROL_KR_PER_L)} kr./l).` },
     { question: "Er det billigere at lade hjemme eller offentligt?", answer: `Hjemmeladning er billigst: ${formatPrice(f.cheapestMarginal)}-${formatPrice(t.dk2)} kr./kWh afhængigt af aftale og landsdel. Offentlig AC-ladning koster typisk ${formatPrice(PUBLIC_AC_KR_PER_KWH[0])}-${formatPrice(PUBLIC_AC_KR_PER_KWH[1])} kr./kWh og hurtigladning (DC) ${formatPrice(DC_KR_PER_KWH[0])}-${formatPrice(DC_KR_PER_KWH[1])} kr./kWh — to til fem gange hjemmeprisen.` },
     { question: "Hvor lang tid tager det at lade en elbil derhjemme?", answer: "Med en standard hjemmelader (7,4 kW, 1-faset 32 A) tager en fuld opladning 5-10 timer; med en 11 kW 3-faset lader 3-6 timer. En almindelig stikkontakt (2,3 kW) tager 15-30 timer og frarådes til daglig brug." },
@@ -86,7 +86,7 @@ export default async function ElbilLadningPage() {
   const f = figures(prices);
   const { t } = f;
   const faqs = faqsFor(prices);
-  const month = danishMonth(t.month);
+  const month = priceWhen(t);
   const url = `${SITE_CONFIG.url}${PATH}`;
 
   return (
@@ -102,7 +102,7 @@ export default async function ElbilLadningPage() {
             faqSchema(faqs),
             articleSchema({
               title: "Hvad koster det at lade en elbil?",
-              description: "Prisen for en fuld opladning og pr. kilometer ved månedens marginalpris, og forskellen til offentlig ladning.",
+              description: "Prisen for en fuld opladning og pr. kilometer ved dagens marginalpris, og forskellen til offentlig ladning.",
               url,
               datePublished: pageMeta(PATH).published,
               dateModified: pageMeta(PATH).updated,
@@ -133,7 +133,7 @@ export default async function ElbilLadningPage() {
           <h2>Opladningspris for 5 populære elbiler</h2>
           <p>
             Prisen for at lade afhænger af batteriets størrelse, ladetabet og kWh-prisen. Tabellen viser en fuld opladning derhjemme
-            ved marginalprisen i Vest- og Østdanmark i {month}, og på den billigste rene, varige aftale i vest.
+            ved marginalprisen i Vest- og Østdanmark ({month}), og på den billigste rene, varige aftale i vest.
           </p>
           <table>
             <thead>
@@ -202,7 +202,7 @@ export default async function ElbilLadningPage() {
           <h2>Månedlig ladeudgift ved {formatKr(KM_PER_YEAR)} km om året</h2>
           <p>
             De fleste kører 10.000-20.000 km om året. Tabellen viser strømmen til {formatKr(KM_PER_YEAR)} km med hjemmeladning ved
-            de priser, der gælder i {month} — og ved den billigste aftale.
+            marginalprisen ({month}) — og ved den billigste aftale.
           </p>
           <table>
             <thead>

@@ -9,7 +9,7 @@ import AuthorBox from "@/components/marketing/AuthorBox";
 import PriceBasis from "@/components/content/PriceBasis";
 import { getPrices, tokenPrices, REFERENCE_KWH } from "@/lib/prices";
 import { VAT_FACTOR } from "@/lib/feed/marginal";
-import { formatKr, formatPrice, danishMonth, withCurrentYear } from "@/lib/format";
+import { formatKr, formatPrice, priceWhen, withCurrentYear } from "@/lib/format";
 import { pageMeta } from "@/lib/pages";
 import { motifForPath } from "@/lib/visuals/defaults";
 import { PARTNERS } from "@/lib/partners";
@@ -38,7 +38,7 @@ export default async function MetodePage() {
   const m = prices.marginal;
   const vat = (ore: number) => (ore * VAT_FACTOR) / 100;
   const url = `${SITE_CONFIG.url}${PATH}`;
-  const month = danishMonth(t.month);
+  const month = priceWhen(t);
   const partnerCount = Object.keys(PARTNERS).length;
 
   return (
@@ -75,16 +75,18 @@ export default async function MetodePage() {
         <div className="prose-content mt-10">
           <h2 id="elpris">Marginalprisen — det et apparat koster at bruge</h2>
           <p>
-            Prisen på hver apparatside er <strong>marginalprisen</strong>: hvad én kWh <em>mere</em> koster. Den består af spotprisens forventede
-            niveau for måneden, nettariffen i landsdelens repræsentative netområde, Energinets tariffer, elafgiften og medianen af de rene,
-            varige spotaftalers tillæg — alt med moms, uden abonnement. I {month} er den <strong>{formatPrice(t.dk1)} kr./kWh</strong> i
+            Prisen på hver apparatside er <strong>marginalprisen</strong>: hvad én kWh <em>mere</em> koster. Den består af døgnets gennemsnit af
+            dagens timepriser — spotpris, nettariffen i landsdelens repræsentative netområde, Energinets tariffer og elafgiften — og medianen af
+            de rene, varige spotaftalers tillæg, alt med moms, uden abonnement. Har feedet ikke dagens timer, bruger vi spotprisens forventede
+            niveau for måneden. Aftalerne og besparelsen ved et skifte regner vi altid på månedens niveau, så én dags priser aldrig lover en
+            besparelse. Lige nu ({month}) er den <strong>{formatPrice(t.dk1)} kr./kWh</strong> i
             Vestdanmark og <strong>{formatPrice(t.dk2)} kr./kWh</strong> i Østdanmark; i prosaen bruger vi gennemsnittet{" "}
             <strong>{formatPrice(t.dk)} kr./kWh</strong>, og beregnere og tabeller viser begge landsdele.
           </p>
           <table>
             <thead><tr><th>Led (inkl. moms)</th><th>Vest (DK1)</th><th>Øst (DK2)</th><th>Kilde i feedet</th></tr></thead>
             <tbody>
-              <tr><td>Spotpris, forventet niveau for måneden</td><td>{formatPrice(vat(m.dk1.parts.spotOre))} kr.</td><td>{formatPrice(vat(m.dk2.parts.spotOre))} kr.</td><td>Energi Data Service (Nord Pool day-ahead)</td></tr>
+              <tr><td>{m.day ? "Spotpris, døgnets snit" : "Spotpris, forventet niveau for måneden"}</td><td>{formatPrice(vat(m.dk1.parts.spotOre))} kr.</td><td>{formatPrice(vat(m.dk2.parts.spotOre))} kr.</td><td>Energi Data Service (Nord Pool day-ahead)</td></tr>
               <tr><td>Nettarif, repræsentativt netområde</td><td>{formatPrice(vat(m.dk1.parts.gridOre))} kr.</td><td>{formatPrice(vat(m.dk2.parts.gridOre))} kr.</td><td>DataHub (Energi Data Service)</td></tr>
               <tr><td>Energinets tariffer og elafgift</td><td>{formatPrice(vat(m.dk1.parts.chargesOre))} kr.</td><td>{formatPrice(vat(m.dk2.parts.chargesOre))} kr.</td><td>DataHub, Skattestyrelsen</td></tr>
               <tr><td>Tillæg, median af {m.dk1.markupOffers} rene, varige spotaftaler</td><td>{formatPrice(vat(m.dk1.parts.markupOre))} kr.</td><td>{formatPrice(vat(m.dk2.parts.markupOre))} kr.</td><td>Selskabernes indberetninger til Forsyningstilsynet</td></tr>
@@ -92,8 +94,17 @@ export default async function MetodePage() {
             </tbody>
           </table>
           <p>
-            Spotleddet er feedets forventede niveau for måneden ({m.dk1.spotBasis.toLowerCase()}), ikke et facit — timepriserne på{" "}
-            <Link href="/elpriser/">elpriser time for time</Link> viser, hvad den enkelte time faktisk koster. Abonnementet er ikke med, fordi det
+            {m.day ? (
+              <>
+                Spotleddet er døgnets gennemsnit — den enkelte time kan koste langt mere eller mindre, og{" "}
+                <Link href="/elpriser/">elpriser time for time</Link> viser hver time.
+              </>
+            ) : (
+              <>
+                Spotleddet er feedets forventede niveau for måneden ({m.dk1.spotBasis.toLowerCase()}), ikke et facit — timepriserne på{" "}
+                <Link href="/elpriser/">elpriser time for time</Link> viser, hvad den enkelte time faktisk koster.
+              </>
+            )} Abonnementet er ikke med, fordi det
             ikke ændrer sig, når et apparat kører en time mere. Reglen er den samme som på Elpriser.dk, og koden deles (el-feed).
           </p>
           <PriceBasis prices={prices} />

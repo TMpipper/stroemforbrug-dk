@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getPublishedAppliances } from "@/lib/appliances";
-import { formatKr, formatKrExact, formatPrice, danishMonth } from "@/lib/format";
+import { formatKr, formatKrExact, formatPrice, priceWhen } from "@/lib/format";
 import type { TokenPrices } from "@/lib/tokens";
 
 /**
@@ -68,7 +68,7 @@ export function WattCostTable({ prices }: { prices: TokenPrices }) {
       </div>
       <p className="text-xs text-ink-400 mt-2">
         Beregnet ved {formatPrice(price)} kr./kWh inkl. moms, afgifter og
-        transport ({danishMonth(prices.month)}), uden abonnement. Kolonnen længst til højre antager én times brug
+        transport ({priceWhen(prices)}), uden abonnement. Kolonnen længst til højre antager én times brug
         hver dag året rundt.
       </p>
     </section>

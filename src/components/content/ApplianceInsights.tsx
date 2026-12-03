@@ -80,7 +80,7 @@ export default function ApplianceInsights({ data, prices }: { data: ApplianceDat
           </table>
         </div>
         <p className="text-xs text-ink-400 mt-2">
-          Marginal elpris inkl. moms, afgifter og transport for {i.period}. Abonnement
+          Marginal elpris inkl. moms, afgifter og transport ({i.period}). Abonnement
           er ikke medregnet, da det er en fast udgift uanset forbrug.
         </p>
       </section>

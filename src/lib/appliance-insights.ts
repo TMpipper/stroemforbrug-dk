@@ -16,7 +16,7 @@
 import type { ApplianceData } from "./types";
 import { APPLIANCES } from "./appliances";
 import type { TokenPrices } from "./tokens";
-import { danishMonth } from "./format";
+import { priceWhen } from "./format";
 
 /** kr./kWh inkl. moms, uden abonnement — marginalprisen fra getPrices(). Aldrig en konstant. */
 export type KrPerKwh = number;
@@ -242,7 +242,7 @@ export function insightsFor(a: ApplianceData, p: TokenPrices): ApplianceInsights
     standby: standbyShare(a, p.dk),
     rank: applianceRank(a),
     yearlyCost: a.typicalKwh * p.dk,
-    period: danishMonth(p.month),
+    period: priceWhen(p),
   };
 }
 

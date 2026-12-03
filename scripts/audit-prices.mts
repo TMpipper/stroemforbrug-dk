@@ -153,7 +153,7 @@ if (!existsSync(APP)) {
     const b = basis[0];
     const declared = ["data-dk1", "data-dk2", "data-dk", "data-cheapest-dk1", "data-cheapest-dk2", "data-cheapest-allin-dk1", "data-cheapest-allin-dk2", "data-diff", "data-typical-dk1", "data-typical-dk2"]
       .map((k) => attr(b, k)).filter((v): v is string => !!v).map(Number);
-    const key = `${attr(b, "data-dk1")}|${attr(b, "data-dk2")}|${attr(b, "data-month")}`;
+    const key = `${attr(b, "data-dk1")}|${attr(b, "data-dk2")}|${attr(b, "data-month")}|${attr(b, "data-day") ?? ""}`;
     basisSeen.set(key, [...(basisSeen.get(key) ?? []), name]);
     // Timetallene: hver blok, der skriver dagens timepriser, bærer dem som data-hourly-* (hourlyBasisAttrs).
     const hourlyKeys = new Set<string>();
@@ -181,19 +181,30 @@ if (!existsSync(APP)) {
   if (hourlySeen.size > 1) fail(`bygget krydsede en opdatering af timepriserne — forskellige timetal: ${[...hourlySeen.entries()].map(([k, v]) => `${k} (${v.length} sider, fx ${v[0]})`).join("; ")} — byg igen`);
   if (basisSeen.size > 1) fail(`bygget krydsede en feedopdatering — forskellige grundlag: ${[...basisSeen.entries()].map(([k, v]) => `${k} (${v.length} sider, fx ${v[0]})`).join("; ")} — byg igen`);
 
-  // Grundlaget mod feedet lige nu (fanger en ødelagt motor, ikke feedets egen drift).
+  // Grundlaget mod feedet lige nu (fanger en ødelagt motor, ikke feedets egen drift). Med data-day (fra 3. dec. 2026) er
+  // grundlaget dagens pris: døgnets gennemsnit af timeprisen + medianen af de rene, varige spotaftalers tillæg, inkl. moms.
   if (basisSeen.size === 1 && process.env.EL_FEED_URL) {
     const [key] = [...basisSeen.keys()];
-    const [dk1, dk2] = key.split("|").map(Number);
+    const [dk1s, dk2s, , day] = key.split("|");
+    const [dk1, dk2] = [Number(dk1s), Number(dk2s)];
     try {
-      const { marginalFromFeed } = await import("../src/lib/feed/marginal.ts");
+      const { marginalFromFeed, cleanLastingSpotMarkupsOreExVat, median, VAT_FACTOR } = await import("../src/lib/feed/marginal.ts");
       const base = process.env.EL_FEED_URL.trim().replace(/\/$/, "");
       for (const [region, built] of [["DK1", dk1], ["DK2", dk2]] as const) {
-        const [m, est] = await Promise.all([
+        const [m, est, tp] = await Promise.all([
           fetch(`${base}/api/v1/market?region=${region}`, { signal: AbortSignal.timeout(20_000) }).then((r) => r.json()),
           fetch(`${base}/api/v1/estimate?region=${region}&kwh=4000&period=12&compact=1`, { signal: AbortSignal.timeout(20_000) }).then((r) => r.json()),
+          day ? fetch(`${base}/api/v1/timepris?region=${region}`, { signal: AbortSignal.timeout(20_000) }).then((r) => r.json()) : null,
         ]);
-        const live = marginalFromFeed(region, m.thisMonth, est.items).krPerKwh;
+        let live: number;
+        if (day) {
+          const today = summariseTimepris(region, tp);
+          if (today.day !== day) {
+            warnings.push(`${region}: grundlaget er bygget for ${day}, feedets timepris er på ${today.day} — ikke efterregnet (byg igen for dagens pris)`);
+            continue;
+          }
+          live = Math.round((today.avg + (median(cleanLastingSpotMarkupsOreExVat(est.items)) * VAT_FACTOR) / 100) * 100) / 100;
+        } else live = marginalFromFeed(region, m.thisMonth, est.items).krPerKwh;
         if (!near(live, built, 0.01)) warnings.push(`${region}: bygget med ${built.toFixed(2)} kr./kWh, feedet siger ${live.toFixed(2)} nu — bygget er ældre end feedet (ok) eller motoren regner forkert (ikke ok)`);
       }
     } catch (e) {

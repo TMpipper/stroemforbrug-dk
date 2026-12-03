@@ -10,15 +10,21 @@
  * Den eneste lovlige krydsning er `savingPerKwh`: forskellen mellem markedets marginalpris og
  * den billigste rene, varige aftales marginalpris. Den skalerer ærligt ned til ét apparat.
  *
+ * Fra 3. dec. 2026 (ejeren: »Why is it not the correct hour prices on all the pages?«) er `marginal` DAGENS pris:
+ * døgnets gennemsnit af timepriserne (samme tal som tidspunkt-blokken) plus månedens median-tillæg. Månedens
+ * skøn (`monthMarginal`) bruges stadig til aftalerne og besparelsen, så ingen besparelse regnes på én dags pris.
+ *
  * Feedet er sandheden. Fejler det, kaster vi: under ISR beholder Next den sidst byggede side,
  * og i prebuild stopper audit-feed bygget, før det kan skrive forkerte tal. Ingen reservekonstant.
  */
 import { cache } from "react";
 import { elFeed, type Place } from "./feed/client";
-import { VAT_FACTOR, basisSentence, marginalFromFeed, type MarginalPrice } from "./feed/marginal";
+import { VAT_FACTOR, basisSentence, formatMarginal, marginalFromFeed, type MarginalPrice } from "./feed/marginal";
 import { cheapestBadgeId, fromFeed, isClean, isLastingDeal, marketReference, scopeText } from "./feed/compare";
 import type { FeedEstimateProduct, FeedEstimateResponse } from "./feed/types";
 import { goSlugFor } from "./partners";
+import { getToday, type TodayPrices } from "./hourly-today";
+import { danishDate } from "./format";
 
 export type Region = "DK1" | "DK2";
 export const REGIONS: readonly Region[] = ["DK1", "DK2"];
@@ -37,6 +43,8 @@ export interface Marginal {
   dk: MarginalKr;
   /** "2026-10" */
   month: string;
+  /** "2026-12-03", når prisen er døgnets gennemsnit af timepriserne; null = månedens skøn (feedet havde ikke dagens timer). */
+  day: string | null;
   /** Den obligatoriske grundlagssætning. */
   basis: string;
 }
@@ -97,7 +105,10 @@ export interface DealMarket {
 }
 
 export interface SitePrices {
+  /** Det, et apparat koster at bruge: dagens pris, eller månedens skøn uden dagens timer. */
   marginal: Marginal;
+  /** Månedens skøn (feedets fælles regel) — kun til aftalerne og besparelsen. */
+  monthMarginal: Marginal;
   deals: Record<Region, DealMarket>;
   /** Feedets eget tidsstempel for aftalerne (ISO). */
   generatedAt: string;
@@ -204,18 +215,57 @@ const marginalFor = cache(async (region: Region): Promise<MarginalPrice> => {
   return real;
 });
 
+/**
+ * Dagens marginalpris for én landsdel: døgnets gennemsnit af timepriserne (spot + nettarif + Energinet + elafgift,
+ * inkl. moms — tidspunkt-blokkens tal) plus månedens median-tillæg. Leddene er døgnets gennemsnit af timernes led.
+ */
+function todayMarginal(month: MarginalPrice, today: TodayPrices): MarginalPrice {
+  return {
+    ...month,
+    spotBasis: `døgnets gennemsnit af timepriserne ${danishDate(today.day)}`,
+    krPerKwh: roundOre(today.avg + (month.parts.markupOre * VAT_FACTOR) / 100),
+    baseKrPerKwh: roundOre(today.avg),
+    parts: {
+      spotOre: today.parts.spotOre / VAT_FACTOR,
+      gridOre: today.parts.gridOre / VAT_FACTOR,
+      chargesOre: today.parts.chargesOre / VAT_FACTOR,
+      markupOre: month.parts.markupOre,
+    },
+  };
+}
+
+function todayBasisSentence(dk1: MarginalPrice, dk2: MarginalPrice, day: string): string {
+  return (
+    `Regnet med ${formatMarginal(dk1.krPerKwh)} i Vestdanmark (DK1) og ${formatMarginal(dk2.krPerKwh)} i Østdanmark (DK2): ` +
+    `døgnets gennemsnit af timepriserne ${danishDate(day)} — spotpris, nettariffen i landsdelens repræsentative netområde, ` +
+    `Energinets tariffer og elafgift — plus medianen af de rene, varige spotaftalers tillæg, alt inkl. moms og uden abonnement, ` +
+    `som ikke ændrer sig, når et apparat bruger en time mere. Prisen skifter time for time og fra dag til dag.`
+  );
+}
+
 /** Alle sitets priser for dette build/request — ét kald pr. render, delt af alle komponenter. */
 export const getPrices = cache(async (): Promise<SitePrices> => {
-  const [dk1, dk2, est1, est2] = await Promise.all([
+  const [dk1, dk2, est1, est2, t1, t2] = await Promise.all([
     marginalFor("DK1"),
     marginalFor("DK2"),
     estimateFor("DK1", REFERENCE_KWH),
     estimateFor("DK2", REFERENCE_KWH),
+    getToday("DK1").catch(() => null),
+    getToday("DK2").catch(() => null),
   ]);
   if (dk1.month !== dk2.month) throw new Error(`el-feed: DK1 (${dk1.month}) og DK2 (${dk2.month}) er i hver sin måned`);
-  const dk = roundOre((dk1.krPerKwh + dk2.krPerKwh) / 2);
+  const monthMarginal: Marginal = {
+    dk1, dk2, dk: roundOre((dk1.krPerKwh + dk2.krPerKwh) / 2), month: dk1.month, day: null, basis: basisSentence(dk1, dk2),
+  };
+  // Dagens pris, når feedet har dagens timer for begge landsdele — ellers månedens skøn (og under ækvivalenskontrollen).
+  let marginal = monthMarginal;
+  if (t1 && t2 && t1.day === t2.day && !DEV_OVERRIDE) {
+    const [a, b] = [todayMarginal(dk1, t1), todayMarginal(dk2, t2)];
+    marginal = { dk1: a, dk2: b, dk: roundOre((a.krPerKwh + b.krPerKwh) / 2), month: t1.day.slice(0, 7), day: t1.day, basis: todayBasisSentence(a, b, t1.day) };
+  }
   return {
-    marginal: { dk1, dk2, dk, month: dk1.month, basis: basisSentence(dk1, dk2) },
+    marginal,
+    monthMarginal,
     deals: { DK1: dealMarketFrom("DK1", REFERENCE_KWH, est1, dk1), DK2: dealMarketFrom("DK2", REFERENCE_KWH, est2, dk2) },
     generatedAt: est1.meta.generatedAt,
   };
@@ -230,9 +280,9 @@ export const getDealMarket = cache(async (region: Region, kwh: number): Promise<
 /** Feedets ni boligtyper (forbrugsvælgeren) — hentes, skrives aldrig af. */
 export const getPresets = cache(async () => (await elFeed.presets()).items);
 
-/** Det, beregneren (klient) må kende: de to marginalpriser og måneden. */
+/** Det, beregneren (klient) må kende: de to marginalpriser, måneden og dagen (null = månedens skøn). */
 export function calculatorPrices(p: SitePrices) {
-  return { dk1: p.marginal.dk1.krPerKwh, dk2: p.marginal.dk2.krPerKwh, month: p.marginal.month };
+  return { dk1: p.marginal.dk1.krPerKwh, dk2: p.marginal.dk2.krPerKwh, month: p.marginal.month, day: p.marginal.day };
 }
 
 /**
@@ -244,7 +294,8 @@ export function calculatorDeal(p: SitePrices) {
     const m = p.deals[r];
     const c = m.cheapestPartner ?? m.cheapest;
     if (!c) return null;
-    const marginal = p.marginal[r === "DK1" ? "dk1" : "dk2"].krPerKwh;
+    // Besparelsen regnes på månedens skøn, aldrig på én dags pris (ejeren 3. dec. 2026).
+    const marginal = p.monthMarginal[r === "DK1" ? "dk1" : "dk2"].krPerKwh;
     return {
       supplierName: c.supplierName,
       logoUrl: c.logoUrl,
@@ -252,6 +303,7 @@ export function calculatorDeal(p: SitePrices) {
       goSlug: c.goSlug,
       savingPerKwh: Math.max(0, roundOre(marginal - c.marginalKrPerKwh)),
       subscriptionKrMonth: c.subscriptionKrMonth,
+      spotBased: c.spotBased,
       markupOre: Math.round(c.energyOreInclVat),
       feesKrYear: c.feesKrYear,
       bindingMonths: c.bindingMonths,
@@ -264,7 +316,7 @@ export function calculatorDeal(p: SitePrices) {
 
 /** Den tokenbare del af priserne — det, prosaen må regne med. */
 export function tokenPrices(p: SitePrices) {
-  return { dk: p.marginal.dk, dk1: p.marginal.dk1.krPerKwh, dk2: p.marginal.dk2.krPerKwh, month: p.marginal.month };
+  return { dk: p.marginal.dk, dk1: p.marginal.dk1.krPerKwh, dk2: p.marginal.dk2.krPerKwh, month: p.marginal.month, day: p.marginal.day };
 }
 
 /**
@@ -274,7 +326,7 @@ export function tokenPrices(p: SitePrices) {
 export function savingPerKwh(p: SitePrices, region: Region): number {
   const c = p.deals[region].cheapest;
   if (!c) return 0;
-  return Math.max(0, roundOre(p.marginal[region === "DK1" ? "dk1" : "dk2"].krPerKwh - c.marginalKrPerKwh));
+  return Math.max(0, roundOre(p.monthMarginal[region === "DK1" ? "dk1" : "dk2"].krPerKwh - c.marginalKrPerKwh));
 }
 
 /** Årlig besparelse, der kan tilskrives ét apparats forbrug, kr. */

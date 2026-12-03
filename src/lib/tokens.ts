@@ -23,6 +23,8 @@ export interface TokenPrices {
   dk2: number;
   /** "2026-10" */
   month: string;
+  /** "2026-12-03" = dagens pris; null = månedens skøn. */
+  day: string | null;
 }
 
 const NUM = String.raw`\d+(?:\.\d{3})*(?:,\d+)?`;
@@ -80,9 +82,17 @@ export function collapseUnits(text: string): string {
     .replace(/ kr\.(?:\s|&nbsp;)+kr\./g, " kr.");
 }
 
-/** Erstatter alle kendte tokens; ukendte bliver stående, så de ses. */
+/**
+ * Erstatter alle kendte tokens; ukendte bliver stående, så de ses. Er prisen dagens snit (`p.day`, ejeren 3. dec. 2026),
+ * siger prosaen det: »månedens elpris« bliver »dagens elpris«, og »ved {{pris_kwh}}« bliver »ved dagens elpris på …«.
+ */
 export function renderWith(p: TokenPrices, text: string): string {
-  return collapseUnits(text.replace(TOKEN_RE, (_, token: string) => expand(token, p)));
+  const said = p.day
+    ? text
+        .replace(/\b([Mm])ånedens (elpris|marginalpris)/g, (_, m: string, noun: string) => `${m === "M" ? "D" : "d"}agens ${noun}`)
+        .replace(/\b([Vv])ed (\{\{pris_kwh(?:_tal)?\}\})/g, "$1ed dagens elpris på $2")
+    : text;
+  return collapseUnits(said.replace(TOKEN_RE, (_, token: string) => expand(token, p)));
 }
 
 /** Tokens, der ikke følger grammatikken (til audit og tests). */

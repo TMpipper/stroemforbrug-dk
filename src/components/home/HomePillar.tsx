@@ -5,7 +5,7 @@ import {
   AVERAGE_PER_PERSON_KWH,
   REFERENCE_HOUSEHOLD_KWH,
 } from "@/lib/home-insights";
-import { formatKr, formatPrice, danishMonth } from "@/lib/format";
+import { formatKr, formatPrice, priceWhen } from "@/lib/format";
 import type { SitePrices } from "@/lib/prices";
 import { tokenPrices } from "@/lib/prices";
 import PriceBasis from "@/components/content/PriceBasis";
@@ -39,7 +39,7 @@ export function DirectAnswer({ prices }: { prices: SitePrices }) {
         </p>
         <p className="text-ink-600 mt-4">
           Beregnet med en marginal elpris på {formatPrice(prices.marginal.dk)} kr./kWh inkl.
-          moms, afgifter og transport for {danishMonth(prices.marginal.month)}, uden abonnement. Nedenfor kan du se, hvad
+          moms, afgifter og transport ({priceWhen(prices.marginal)}), uden abonnement. Nedenfor kan du se, hvad
           hvert enkelt apparat koster, og hvilke poster der reelt fylder på regningen.
         </p>
       </div>
@@ -178,8 +178,8 @@ export function Methodology({ prices }: { prices: SitePrices }) {
           Vi regner med en marginal elpris på{" "}
           <strong>{formatPrice(t.dk)} kr./kWh</strong> inkl. moms —{" "}
           {formatPrice(t.dk1)} kr. vest for Storebælt og {formatPrice(t.dk2)} kr.
-          øst for. Prisen dækker spotpris, nettarif, Energinet-tarif, elafgift og et typisk tillæg for{" "}
-          {danishMonth(t.month)}, og den kommer fra den fælles prisdatabase el-feed, som hver nat
+          øst for. Prisen dækker spotpris, nettarif, Energinet-tarif, elafgift og et typisk tillæg ({priceWhen(t)}), og den
+          kommer fra den fælles prisdatabase el-feed, som hver nat
           læser alle elselskabers priser, som de er indberettet til Forsyningstilsynet, og Energi Data Service.
         </p>
         <PriceBasis prices={prices} />

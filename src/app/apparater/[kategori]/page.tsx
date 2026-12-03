@@ -13,7 +13,7 @@ import SearchBox from "@/components/search/SearchBox";
 import { appliancesIn, categoryBySlug, liveHubs, metaOf, type Category } from "@/lib/catalogue";
 import { bestTimeMode } from "@/components/appliance/BestTimeToday";
 import { getPrices, tokenPrices } from "@/lib/prices";
-import { formatKr, formatPrice, withCurrentYear } from "@/lib/format";
+import { formatKr, formatPrice, pricePeriodWord, withCurrentYear } from "@/lib/format";
 import { pageMeta } from "@/lib/pages";
 import { applianceMotif } from "@/lib/visuals/defaults";
 import AppStrip from "@/components/app-popup/AppStrip";
@@ -21,7 +21,7 @@ import type { ApplianceData } from "@/lib/types";
 
 /**
  * Kategorihubberne: /apparater/<kategori>/ for hver kategori med mindst HUB_MIN_ITEMS udgivne apparater
- * (catalogue.ts). Alt på siden er regnet af apparaternes data og månedens marginalpris — ingen tal er skrevet.
+ * (catalogue.ts). Alt på siden er regnet af apparaternes data og dagens marginalpris (månedens skøn uden dagens timer) — ingen tal er skrevet.
  */
 export const dynamicParams = false;
 
@@ -56,9 +56,9 @@ function descriptionFor(c: Category, items: ApplianceData[]): string {
   return within(
     [
       `Se strømforbruget for ${items.length} apparater i kategorien ${c.label.toLowerCase()}: typisk kWh om året, pris pr. år, og hvilke der kan flyttes til billige timer.`,
-      `Strømforbruget for ${names} og flere: typisk kWh om året, pris ved månedens elpris, og hvilke der kan flyttes til billige timer.`,
+      `Strømforbruget for ${names} og flere: typisk kWh om året, pris ved dagens elpris, og hvilke der kan flyttes til billige timer.`,
       `Strømforbruget for ${items.length} apparater: ${names}. Typisk kWh om året, pris pr. år, og hvilke apparater der kan flyttes til de billige timer.`,
-      `Se strømforbruget for ${items.length} apparater i kategorien ${c.label.toLowerCase()}: typisk kWh om året og pris pr. år ved månedens elpris.`,
+      `Se strømforbruget for ${items.length} apparater i kategorien ${c.label.toLowerCase()}: typisk kWh om året og pris pr. år ved dagens elpris.`,
     ],
     120,
     158,
@@ -118,7 +118,7 @@ export default async function KategoriPage({ params }: { params: Promise<{ kateg
     },
     {
       question: `Hvordan er tallene regnet?`,
-      answer: `Forbruget er det typiske årsforbrug fra hvert apparats side, med kilder dér. Prisen er månedens marginalpris, ${formatPrice(t.dk)} kr./kWh: spotpris, nettarif, afgifter og moms, men uden abonnement, som du betaler uanset forbrug.`,
+      answer: `Forbruget er det typiske årsforbrug fra hvert apparats side, med kilder dér. Prisen er ${pricePeriodWord(t)} marginalpris, ${formatPrice(t.dk)} kr./kWh: spotpris, nettarif, afgifter og moms, men uden abonnement, som du betaler uanset forbrug.`,
     },
   ];
 
@@ -154,7 +154,7 @@ export default async function KategoriPage({ params }: { params: Promise<{ kateg
         <SearchBox variant="page" placeholder="Søg i alle apparater" />
 
         <p className="mt-8 text-ink-body">
-          Tabellen viser det typiske årsforbrug for hvert apparat og hvad det koster ved månedens marginalpris. {allDay.length
+          Tabellen viser det typiske årsforbrug for hvert apparat og hvad det koster ved {pricePeriodWord(t)} marginalpris. {allDay.length
             ? `${list(allDay)} kører hele døgnet, så dér er det modellen, der afgør regningen. `
             : ""}
           {shiftable.length ? `${list(shiftable)} kan flyttes til de billige timer. ` : ""}

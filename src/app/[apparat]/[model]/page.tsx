@@ -12,7 +12,7 @@ import {
   type ModeKey,
 } from "@/lib/models";
 import { breadcrumbSchema, faqSchema, articleSchema } from "@/lib/schema";
-import { formatKr, formatKrExact, withCurrentYear } from "@/lib/format";
+import { formatKr, formatKrExact, pricePeriodWord, withCurrentYear } from "@/lib/format";
 import { applianceMotif } from "@/lib/visuals/defaults";
 import PageHero from "@/components/marketing/PageHero";
 import QuickAnswer from "@/components/content/QuickAnswer";
@@ -25,7 +25,7 @@ import { isAlwaysOn } from "@/components/appliance/BestTimeToday";
 
 /**
  * Modelsiden: /<apparat>/<model>/ (ejeren 22. nov. 2026). Producentens målte watt står som de er; kWh om året,
- * pris om året og pris pr. opladning regnes her af dem og af månedens marginalpris — ingen tal er skrevet.
+ * pris om året og pris pr. opladning regnes her af dem og af dagens marginalpris (månedens skøn uden dagens timer) — ingen tal er skrevet.
  * Ingen forhandlerlinks (ejerens valg).
  */
 export const dynamicParams = false;
@@ -111,9 +111,9 @@ export default async function ModelPage({ params }: { params: Params }) {
       ? `${m.name} bruger ${range(units, 2)} kWh pr. ${profile.cycleLabel ?? "program"} ${measuredBy}`
       : `${m.name} bruger ${idle.length ? `${wattRange(idle)} ${idleWord}` : "meget lidt"} ${measuredBy}`;
   const answer = isLabelYear
-    ? `${m.name} bruger ${range(rows.map((r) => r.year), 0)} kWh om året ${measuredBy} — ca. ${krYear(lo.year)}${hi.year !== lo.year ? `–${krYear(hi.year)}` : ""} kr. om året ved månedens elpris${seasonal ? " — det meste af det i fyringssæsonen." : `, eller ${range(rows.map((r) => (r.year / 365) * t.dk * 100), 0)} øre i døgnet.`}`
+    ? `${m.name} bruger ${range(rows.map((r) => r.year), 0)} kWh om året ${measuredBy} — ca. ${krYear(lo.year)}${hi.year !== lo.year ? `–${krYear(hi.year)}` : ""} kr. om året ved ${pricePeriodWord(t)} elpris${seasonal ? " — det meste af det i fyringssæsonen." : `, eller ${range(rows.map((r) => (r.year / 365) * t.dk * 100), 0)} øre i døgnet.`}`
     : `${lead} og omkring ${da(lo.year, lo.year >= 100 ? 0 : 1)}${hi.year !== lo.year ? `–${da(hi.year, hi.year >= 100 ? 0 : 1)}` : ""} kWh om året med ${profile.short}` +
-    ` — ca. ${krYear(lo.year)}${hi.year !== lo.year ? `–${krYear(hi.year)}` : ""} kr. om året ved månedens elpris` +
+    ` — ca. ${krYear(lo.year)}${hi.year !== lo.year ? `–${krYear(hi.year)}` : ""} kr. om året ved ${pricePeriodWord(t)} elpris` +
     (isCar ? `, eller ${range(units.map((k) => k * t.dk), 0)} kr. pr. 100 km.` : "") +
     (hasBattery ? `. En fuld opladning koster ${rows.filter((r) => r.charge).map((r) => `${oere(r.charge!)} øre (${r.v.name})`).join(" og ")}.` : isCar ? "" : ".");
 
@@ -201,7 +201,7 @@ export default async function ModelPage({ params }: { params: Params }) {
           <h2 id="pris-om-aaret" className="font-heading text-2xl font-semibold text-ink">
             Forbrug og pris om året{hasBattery ? " og pr. opladning" : ""}
           </h2>
-          <p className="mt-2 text-ink-body">{profile.text}</p>
+          <p className="mt-2 text-ink-body">{renderWith(t, profile.text)}</p>
           <div className="scroll-hint not-prose my-6 overflow-x-auto rounded-card bg-surface shadow-card">
             <table className="w-full text-sm">
               <thead className="bg-bg-blue">

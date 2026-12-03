@@ -6,7 +6,7 @@ import { getPublishedAppliances } from "@/lib/appliances";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
 import ForbrugBeregner from "@/components/calculator/ForbrugBeregner";
 import { WattCostTable, QuickLookup } from "@/components/content/WattReference";
-import { formatKr, formatPrice, danishMonth } from "@/lib/format";
+import { formatKr, formatPrice, pricePeriodWord, priceWhen } from "@/lib/format";
 import { getPrices, tokenPrices, calculatorPrices, calculatorDeal } from "@/lib/prices";
 import type { TokenPrices } from "@/lib/tokens";
 import PriceBasis from "@/components/content/PriceBasis";
@@ -81,7 +81,7 @@ export default async function BeregnerPage() {
         crumbs={[{ name: "Strømberegner" }]}
         eyebrow="Beregner"
         title="Strømberegner — beregn dit forbrug og pris"
-        lede={`Vælg et apparat eller en effekt, sæt brugen, og se hvad det koster ved månedens marginalpris — ${formatPrice(t.dk1)} kr./kWh i vest og ${formatPrice(t.dk2)} kr./kWh i øst, uden abonnement.`}
+        lede={`Vælg et apparat eller en effekt, sæt brugen, og se hvad det koster ved ${pricePeriodWord(t)} marginalpris — ${formatPrice(t.dk1)} kr./kWh i vest og ${formatPrice(t.dk2)} kr./kWh i øst, uden abonnement.`}
         lastUpdated={pageMeta("/beregner/").updated}
         motif={motifForPath("/beregner/")}
       />
@@ -225,7 +225,7 @@ export default async function BeregnerPage() {
           <p>
             Fordi de regner på to forskellige ting. Beregneren bruger en marginal elpris
             på {formatPrice(t.dk)} kr./kWh — spotpris, nettarif, elafgift, et typisk tillæg
-            og moms for {danishMonth(t.month)}. Din regning indeholder derudover et fast
+            og moms ({priceWhen(t)}). Din regning indeholder derudover et fast
             abonnement til elselskabet, som du betaler uanset forbrug.
           </p>
           <p>

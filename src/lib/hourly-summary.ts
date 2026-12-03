@@ -24,6 +24,8 @@ export interface TodayPrices {
   day: string;
   hours: { hour: number; krPerKwh: number }[];
   avg: number;
+  /** Døgnets gennemsnit af hvert led, øre/kWh inkl. moms (spot, nettarif, Energinet + elafgift); summen er `avg`. */
+  parts: { spotOre: number; gridOre: number; chargesOre: number };
   min: number;
   max: number;
   cheapest: HourWindow;
@@ -56,6 +58,12 @@ const toHours = (day: FeedTimeprisDay): { hour: number; krPerKwh: number }[] =>
     .filter((h: FeedTimeprisHour) => typeof h.totalOre === "number")
     .map((h) => ({ hour: h.hour, krPerKwh: Math.round(h.totalOre) / 100 }));
 
+function dayParts(day: FeedTimeprisDay): TodayPrices["parts"] {
+  const priced = day.hours.filter((h) => typeof h.totalOre === "number");
+  const mean = (pick: (h: FeedTimeprisHour) => number) => priced.reduce((n, h) => n + pick(h), 0) / priced.length;
+  return { spotOre: mean((h) => h.spotOre), gridOre: mean((h) => h.gridOre), chargesOre: mean((h) => h.chargesOre) };
+}
+
 export function summariseTimepris(region: Region, res: FeedTimeprisResponse): TodayPrices {
   const today = res.market.today;
   const hours = toHours(today);
@@ -73,6 +81,7 @@ export function summariseTimepris(region: Region, res: FeedTimeprisResponse): To
     day: hours.length ? String(today.hours[0].start).slice(0, 10) : "",
     hours,
     avg: Math.round(today.avgOre) / 100,
+    parts: dayParts(today),
     min: Math.round(today.minOre) / 100,
     max: Math.round(today.maxOre) / 100,
     cheapest,

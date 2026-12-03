@@ -14,7 +14,7 @@ import { termsFor } from "@/lib/search";
 import FinderFilter from "@/components/search/FinderFilter";
 import { getPrices, tokenPrices } from "@/lib/prices";
 import { getBothToday, hourSpan } from "@/lib/hourly-today";
-import { formatKr, formatPrice, withCurrentYear } from "@/lib/format";
+import { formatKr, formatPrice, pricePeriodWord, withCurrentYear } from "@/lib/format";
 import { pageMeta } from "@/lib/pages";
 import { applianceMotif, motifForPath } from "@/lib/visuals/defaults";
 import { bestTimeMode } from "@/components/appliance/BestTimeToday";
@@ -25,7 +25,7 @@ const PATH = "/apparater/";
 export const metadata: Metadata = {
   title: withCurrentYear("Apparaters strømforbrug (2026) → Alle apparater, kWh og pris"),
   description:
-    "Alle apparater sorteret efter forbrug: typisk kWh om året, pris ved månedens marginalpris og om apparatet kan flyttes til billige timer.",
+    "Alle apparater sorteret efter forbrug: typisk kWh om året, pris ved dagens marginalpris og om apparatet kan flyttes til billige timer.",
   alternates: { canonical: `${SITE_CONFIG.url}${PATH}` },
 };
 
@@ -49,7 +49,7 @@ export default async function ApparaterPage() {
         dangerouslySetInnerHTML={{
           __html: JSON.stringify([
             breadcrumbSchema([{ name: "Forside", url: SITE_CONFIG.url }, { name: "Apparater", url }]),
-            articleSchema({ title: "Apparaters strømforbrug — alle apparater", description: "Alle apparater sorteret efter forbrug, med kWh om året og pris ved månedens marginalpris.", url, datePublished: pageMeta(PATH).published, dateModified: pageMeta(PATH).updated }),
+            articleSchema({ title: "Apparaters strømforbrug — alle apparater", description: "Alle apparater sorteret efter forbrug, med kWh om året og pris ved dagens marginalpris.", url, datePublished: pageMeta(PATH).published, dateModified: pageMeta(PATH).updated }),
             { "@context": "https://schema.org", "@type": "ItemList", name: "Apparaters strømforbrug", numberOfItems: all.length, itemListElement: all.map((a, i) => ({ "@type": "ListItem", position: i + 1, name: a.name, url: `${SITE_CONFIG.url}/${a.slug}/` })) },
           ]),
         }}
@@ -58,7 +58,7 @@ export default async function ApparaterPage() {
         crumbs={[{ name: "Apparater" }]}
         eyebrow="Apparater"
         title={`${all.length} apparaters strømforbrug — kWh, pris og tidspunkt`}
-        lede={`Fra ${users[0].name.toLowerCase()} (${formatKr(users[0].typicalKwh)} kWh om året) til ${users[users.length - 1].name.toLowerCase()} (${formatKr(users[users.length - 1].typicalKwh)} kWh). Prisen er månedens marginalpris, ${formatPrice(t.dk)} kr./kWh; de apparater, der kan flyttes, er billigst ${hourSpan(today.DK1.cheapest)} i dag.`}
+        lede={`Fra ${users[0].name.toLowerCase()} (${formatKr(users[0].typicalKwh)} kWh om året) til ${users[users.length - 1].name.toLowerCase()} (${formatKr(users[users.length - 1].typicalKwh)} kWh). Prisen er ${pricePeriodWord(t)} marginalpris, ${formatPrice(t.dk)} kr./kWh; de apparater, der kan flyttes, er billigst ${hourSpan(today.DK1.cheapest)} i dag.`}
         lastUpdated={pageMeta(PATH).updated}
         motif={motifForPath(PATH)}
       />

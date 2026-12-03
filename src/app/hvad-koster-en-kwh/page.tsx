@@ -9,7 +9,7 @@ import SwitchCta from "@/components/marketing/SwitchCta";
 import PriceBasis from "@/components/content/PriceBasis";
 import { getPrices, tokenPrices, REFERENCE_KWH, type SitePrices, type Region } from "@/lib/prices";
 import { VAT_FACTOR } from "@/lib/feed/marginal";
-import { formatPrice, formatKr, danishMonth, withCurrentYear } from "@/lib/format";
+import { formatPrice, formatKr, danishMonth, priceIn, priceWhen, withCurrentYear } from "@/lib/format";
 import { pageMeta } from "@/lib/pages";
 
 import PageHero from "@/components/marketing/PageHero";
@@ -33,7 +33,7 @@ function parts(p: SitePrices, region: Region) {
   const m = p.marginal[region === "DK1" ? "dk1" : "dk2"];
   const vat = (ore: number) => (ore * VAT_FACTOR) / 100;
   const rows = [
-    { label: "Spotpris (Nord Pool, forventet niveau)", kr: vat(m.parts.spotOre), can: "Ja — brug strøm, når timeprisen er lav" },
+    { label: p.marginal.day ? "Spotpris (Nord Pool, døgnets snit)" : "Spotpris (Nord Pool, forventet niveau)", kr: vat(m.parts.spotOre), can: "Ja — brug strøm, når timeprisen er lav" },
     { label: "Nettarif (netselskabet)", kr: vat(m.parts.gridOre), can: "Nej — følger dit netområde" },
     { label: "Energinet-tariffer og elafgift", kr: vat(m.parts.chargesOre), can: "Nej — fastsat af Energinet og staten" },
     { label: "Elselskabets tillæg (markedets median)", kr: vat(m.parts.markupOre), can: "Ja — vælg en aftale med lavt tillæg" },
@@ -49,8 +49,8 @@ function faqsFor(p: SitePrices) {
   const typical = d1.typical;
   return [
     {
-      question: `Hvad koster 1 kWh strøm i Danmark i ${danishMonth(t.month)}?`,
-      answer: `Én kWh mere koster ca. ${formatPrice(t.dk1)} kr. vest for Storebælt og ${formatPrice(t.dk2)} kr. øst for — spotprisens forventede niveau, nettarif, Energinets tariffer, elafgift og et typisk tillæg, alt inkl. moms og uden abonnement. Abonnementet er en fast månedlig post oveni.`,
+      question: `Hvad koster 1 kWh strøm i Danmark ${priceIn(t)}?`,
+      answer: `Én kWh mere koster ca. ${formatPrice(t.dk1)} kr. vest for Storebælt og ${formatPrice(t.dk2)} kr. øst for (${priceWhen(t)}) — ${t.day ? "spotpris" : "spotprisens forventede niveau"}, nettarif, Energinets tariffer, elafgift og et typisk tillæg, alt inkl. moms og uden abonnement. Abonnementet er en fast månedlig post oveni.`,
     },
     {
       question: "Hvad er inkluderet i kWh-prisen?",
@@ -78,7 +78,7 @@ function faqsFor(p: SitePrices) {
     },
     {
       question: "Hvorfor er kWh-prisen højere øst for Storebælt?",
-      answer: `Både spotprisen og nettariffen ligger typisk højere i Østdanmark. I ${danishMonth(t.month)} er forskellen ${formatPrice(Math.abs(t.dk2 - t.dk1))} kr./kWh — på 4.000 kWh om året bliver det ${formatKr(Math.abs(t.dk2 - t.dk1) * 4000)} kr.`,
+      answer: `Både spotprisen og nettariffen ligger typisk højere i Østdanmark. ${t.day ? "I dag" : `I ${danishMonth(t.month)}`} er forskellen ${formatPrice(Math.abs(t.dk2 - t.dk1))} kr./kWh — på 4.000 kWh om året bliver det ${formatKr(Math.abs(t.dk2 - t.dk1) * 4000)} kr.`,
     },
     {
       question: "Hvordan finder jeg den billigste kWh-pris?",
@@ -93,7 +93,6 @@ export default async function HvadKosterEnKwhPage() {
   const faqs = faqsFor(prices);
   const dk1 = parts(prices, "DK1");
   const dk2 = parts(prices, "DK2");
-  const month = danishMonth(t.month);
   const url = `${SITE_CONFIG.url}${PATH}`;
 
   return (
@@ -118,14 +117,14 @@ export default async function HvadKosterEnKwhPage() {
         }}
       />
 
-      <PageHero crumbs={[{ name: "Hvad koster en kWh" }]} eyebrow="Elpriser" title={<>Hvad koster en kWh i {month}?</>} lastUpdated={pageMeta("/hvad-koster-en-kwh/").updated} motif={motifForPath("/hvad-koster-en-kwh/")} />
+      <PageHero crumbs={[{ name: "Hvad koster en kWh" }]} eyebrow="Elpriser" title={<>Hvad koster en kWh {priceIn(t)}?</>} lastUpdated={pageMeta("/hvad-koster-en-kwh/").updated} motif={motifForPath("/hvad-koster-en-kwh/")} />
 
       <article className="container-text py-10 md:py-14">
 
         <QuickAnswer>
           <p>
             Én kWh mere koster ca. <strong>{formatPrice(t.dk1)} kr. i Vestdanmark</strong> og{" "}
-            <strong>{formatPrice(t.dk2)} kr. i Østdanmark</strong> i {month} — spotprisens forventede niveau,
+            <strong>{formatPrice(t.dk2)} kr. i Østdanmark</strong> {priceIn(t)} — {t.day ? "døgnets gennemsnit af spotpris," : "spotprisens forventede niveau,"}{" "}
             nettarif, Energinets tariffer, elafgift og et typisk tillæg, alt inkl. moms og uden abonnement.
             Time for time svinger prisen meget mere end det: den er lavest om natten og midt på dagen og højest
             kl. 17–21.
@@ -142,7 +141,7 @@ export default async function HvadKosterEnKwhPage() {
           <p>
             Prisen for én kWh er lagt sammen af fem dele. Spotprisen er den eneste, der svinger time for
             time; nettarif, Energinets tariffer og elafgift betaler du uanset elselskab, og tillægget er det,
-            dit valg af aftale afgør. Tabellen viser delene i {month} for landsdelens repræsentative netområde
+            dit valg af aftale afgør. Tabellen viser delene ({priceWhen(t)}) for landsdelens repræsentative netområde
             ({prices.deals.DK1.areaLabel} i vest, {prices.deals.DK2.areaLabel} i øst).
           </p>
           <table>

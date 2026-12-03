@@ -146,7 +146,7 @@ export default async function ElpriserPage() {
             formiddagstimer. Apparater, der kører døgnet rundt, påvirkes ikke af timen, kun af døgnets gennemsnit.
           </p>
           <p>
-            Månedens marginalpris — {formatPrice(t.dk1)} kr./kWh i vest og {formatPrice(t.dk2)} kr./kWh i øst — er det tal, resten af
+            {t.day ? "Dagens" : "Månedens"} marginalpris — {formatPrice(t.dk1)} kr./kWh i vest og {formatPrice(t.dk2)} kr./kWh i øst — er det tal, resten af
             Strømforbrug.dk regner årsudgifter med. Timepriserne her er samme grundlag, bare time for time. Har du en fastprisaftale,
             betaler du den samme pris hele døgnet, og så er det kun forbruget, der kan flyttes på.
           </p>

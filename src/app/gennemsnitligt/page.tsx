@@ -4,7 +4,7 @@ import Link from "next/link";
 import { SITE_CONFIG } from "@/lib/config";
 import { breadcrumbSchema, faqSchema } from "@/lib/schema";
 import { CONSUMPTION_BANDS, bandCostRange } from "@/lib/home-insights";
-import { formatKr, formatPrice, danishMonth } from "@/lib/format";
+import { formatKr, formatPrice, priceWhen } from "@/lib/format";
 import { getPrices, tokenPrices } from "@/lib/prices";
 import type { TokenPrices } from "@/lib/tokens";
 import PriceBasis from "@/components/content/PriceBasis";
@@ -28,13 +28,13 @@ export const metadata: Metadata = {
   alternates: { canonical: `${SITE_CONFIG.url}/gennemsnitligt/` },
 };
 
-const monthLabel = (t: TokenPrices) => danishMonth(t.month);
+const monthLabel = (t: TokenPrices) => priceWhen(t);
 const faqsFor = (t: TokenPrices) => [
   { question: "Hvad er det gennemsnitlige strømforbrug i Danmark?", answer: `Det gennemsnitlige strømforbrug for en dansk husstand uden varmepumpe er ca. 3.000-4.500 kWh/år, svarende til ${formatKr(3000 * t.dk)}-${formatKr(4500 * t.dk)} kr. ved marginalprisen ${formatPrice(t.dk)} kr./kWh. Med varmepumpe stiger det til 6.000-10.000 kWh/år.` },
   { question: "Hvor meget strøm bruger en person om året?", answer: `En enkelt person bruger typisk 1.500-2.500 kWh/år (${formatKr(1500 * t.dk)}-${formatKr(2500 * t.dk)} kr.). I en lejlighed er forbruget lavere (1.500-2.000 kWh), i et hus højere (2.000-2.500 kWh).` },
   { question: "Hvor meget strøm bruger en familie på 4?", answer: `En familie på 4 bruger typisk 4.000-5.500 kWh/år uden varmepumpe (${formatKr(4000 * t.dk)}-${formatKr(5500 * t.dk)} kr.). Med varmepumpe stiger det til 7.000-11.000 kWh/år.` },
   { question: "Er mit strømforbrug normalt?", answer: "Se din seneste elregning og sammenlign med gennemsnittet for din husstandsstørrelse. Under gennemsnittet er godt, over 20% mere end gennemsnittet tyder på besparelsespotentiale." },
-  { question: "Hvad koster 1 kWh strøm i 2026?", answer: `Marginalprisen — hvad én kWh mere koster — er ca. ${formatPrice(t.dk)} kr./kWh inkl. afgifter, transport og moms i ${monthLabel(t)}: ${formatPrice(t.dk1)} kr. vest for Storebælt og ${formatPrice(t.dk2)} kr. øst for. Prisen varierer med spotprisen time for time og med dit elselskabs tillæg; abonnementet kommer oveni.` },
+  { question: "Hvad koster 1 kWh strøm i 2026?", answer: `Marginalprisen — hvad én kWh mere koster — er ca. ${formatPrice(t.dk)} kr./kWh inkl. afgifter, transport og moms (${monthLabel(t)}): ${formatPrice(t.dk1)} kr. vest for Storebælt og ${formatPrice(t.dk2)} kr. øst for. Prisen varierer med spotprisen time for time og med dit elselskabs tillæg; abonnementet kommer oveni.` },
   { question: "Hvordan kan jeg sænke mit strømforbrug?", answer: "De mest effektive tiltag er: 1) skift gamle hvidevarer til A-mærkede, 2) reducer standby-forbrug, 3) skift til LED-pærer, 4) vælg et billigere elselskab, 5) brug eco-programmer på vaskemaskine og opvaskemaskine." },
 ];
 

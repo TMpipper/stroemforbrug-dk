@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Zap, Calculator, Home, BarChart3 } from "lucide-react";
 import { SITE_CONFIG } from "@/lib/config";
-import { formatKr, formatPrice } from "@/lib/format";
+import { formatKr, formatPrice, pricePeriodWord } from "@/lib/format";
 import { getPrices, tokenPrices } from "@/lib/prices";
 import { getBothToday, hourSpan, hourlyBasisAttrs } from "@/lib/hourly-today";
 import ElpriserWidget from "@/components/widget/ElpriserWidget";
@@ -70,7 +70,7 @@ export default async function HomePage() {
       <PageHero
         crumbs={[]}
         title="Strømforbrug i Danmark"
-        lede={`Se hvor meget strøm dine apparater bruger, hvad det koster ved månedens elpris — ${formatPrice(t.dk1)} kr./kWh i vest og ${formatPrice(t.dk2)} kr./kWh i øst — og hvornår på dagen det er billigst at bruge dem.`}
+        lede={`Se hvor meget strøm dine apparater bruger, hvad det koster ved ${pricePeriodWord(t)} elpris — ${formatPrice(t.dk1)} kr./kWh i vest og ${formatPrice(t.dk2)} kr./kWh i øst — og hvornår på dagen det er billigst at bruge dem.`}
         lastUpdated={pageMeta("/").updated}
         motif={motifForPath("/")}
       >

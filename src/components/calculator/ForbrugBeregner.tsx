@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Zap } from "lucide-react";
-import { formatPrice, danishMonth } from "@/lib/format";
+import { formatKrExact, formatPrice, priceWhen } from "@/lib/format";
 import type { CalculatorOption } from "@/lib/types";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 
@@ -12,6 +12,8 @@ export interface CalculatorPrices {
   dk2: number;
   /** "2026-10" */
   month: string;
+  /** "2026-12-03" = dagens snitpris; null = månedens skøn. */
+  day: string | null;
 }
 /** Den billigste rene, varige aftale pr. landsdel og hvad én kWh er billigere på den. */
 export interface CalculatorDealRegion {
@@ -21,6 +23,8 @@ export interface CalculatorDealRegion {
   goSlug: string | null;
   savingPerKwh: number;
   subscriptionKrMonth: number;
+  /** Fastpris: `markupOre` er hele energiprisen, ikke et tillæg. */
+  spotBased: boolean;
   markupOre: number;
   feesKrYear: number;
   bindingMonths: number;
@@ -146,7 +150,7 @@ export default function ForbrugBeregner({
                 }`}
               >
                 {r === "DK1" ? "Vest for Storebælt" : "Øst for Storebælt"}
-                <span className="block text-xs text-ink-500">{formatPrice(r === "DK1" ? prices.dk1 : prices.dk2)} kr./kWh</span>
+                <span className="block text-xs text-ink-500">{formatPrice(r === "DK1" ? prices.dk1 : prices.dk2)} kr./kWh{prices.day ? " i dag" : ""}</span>
               </button>
             ))}
           </div>
@@ -237,8 +241,10 @@ export default function ForbrugBeregner({
                     ) : (
                       <>Billigste elaftale {best.scope}: <strong className="text-ink">{best.supplierName}</strong> — </>
                     )}
-                    elselskabet får kun <strong className="text-ink">{best.subscriptionKrMonth} kr. om måneden</strong>
-                    {best.markupOre === 0 ? " og 0 øre i spottillæg" : ` og ${best.markupOre} øre pr. kWh i tillæg`}
+                    elselskabet får kun <strong className="text-ink">{formatKrExact(best.subscriptionKrMonth)} kr. om måneden</strong>
+                    {!best.spotBased
+                      ? ` og en fast elpris på ${best.markupOre} øre pr. kWh`
+                      : best.markupOre === 0 ? " og 0 øre i spottillæg" : ` og ${best.markupOre} øre pr. kWh i tillæg`}
                     {best.feesKrYear === 0 ? ", ingen gebyrer" : ""}
                     {best.bindingMonths === 0 ? " og ingen binding" : ""}. Skiftet gælder hele husstandens forbrug, så den samlede besparelse er typisk en del større.
                   </p>
@@ -258,7 +264,7 @@ export default function ForbrugBeregner({
 
         <p className="text-xs text-ink-400 text-center">
           Beregnet med marginalprisen {formatPrice(price)} kr./kWh inkl. moms, afgifter og
-          transport i {region === "DK1" ? "Vestdanmark" : "Østdanmark"} ({danishMonth(prices.month)}).
+          transport i {region === "DK1" ? "Vestdanmark" : "Østdanmark"} ({priceWhen(prices)}).
           Abonnement er ikke medregnet, da det er en fast udgift uanset forbrug. Faktisk pris
           afhænger af dit elselskab, dit netområde og spotprisen time for time.
         </p>

@@ -3,7 +3,7 @@ export const SITE_CONFIG = {
   url: "https://stroemforbrug.dk",
   locale: "da_DK",
   description:
-    "Alt om strømforbrug i Danmark. Se hvor meget strøm dine apparater bruger, hvad det koster ved månedens elpris, og hvornår det er billigst at bruge dem.",
+    "Alt om strømforbrug i Danmark. Se hvor meget strøm dine apparater bruger, hvad det koster ved dagens elpris, og hvornår det er billigst at bruge dem.",
   editorName: "Mathias Clausen",
   editorRole: "Redaktør & Energirådgiver",
   editorCredential:

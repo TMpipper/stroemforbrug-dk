@@ -108,6 +108,12 @@ npm run prices         # udskriver byggets priser fra feedet
 
 - **Computed, never typed**: ingen "x,xx kr./kWh" eller kr.-beløb ved siden af et kWh-tal i kilden; tokens eller udtryk. OG-kort bærer ingen pris.
 - Marginal (apparat) og all-in (regning) blandes aldrig; superlativer står med omfang i samme sætning; ingen "grøn strøm"; ingen "Kilde:"-linje i designet.
+- **Dagens pris (ejeren 3. dec. 2026: »Why is it not the correct hour prices on all the pages?«)**: `getPrices().marginal` er døgnets
+  gennemsnit af timepriserne (`getToday`, samme tal som tidspunkt-blokken) + månedens median-tillæg, med `day` = datoen; uden dagens
+  timer falder den tilbage til månedens skøn (`day: null`). `monthMarginal` (feedets fælles regel) bruges KUN til aftalerne og
+  `savingPerKwh`/`calculatorDeal`, så ingen besparelse regnes på én dags pris. Etiketter: `priceWhen()` (»snit for 3. december 2026«),
+  `priceIn()` (»i dag«), `pricePeriodWord()` (»dagens«) i `format.ts`; `renderWith` gør »månedens elpris« til »dagens elpris« og
+  »ved {{pris_kwh}}« til »ved dagens elpris på …«. `audit-prices` efterregner dagens pris mod feedets timepris (`data-day`).
 - **»elpris.dk« kun som kilde (ejeren, 2. nov. 2026).** Navnet står aldrig i synlig tekst, overskrifter, linktekst, tabelceller,
   title/alt/aria, meta, OG/JSON-LD eller FAQ — sig »alle elselskaber i Danmark«, »selskabets egne priser« eller »de priser, selskabet
   har indberettet til Forsyningstilsynet«. Kun i Kilder-listen (`WhoHowWhy`, `<details id="kilder" data-sources>`) og som ren
