@@ -252,6 +252,36 @@ export function filterProducts<T extends CompareRow>(rows: T[], f: CompareFilter
   });
 }
 
+/** Begge tilbudsfiltre — standarden, og det »vis dem« slår til. */
+export const ALL_OFFER_TYPES: OfferFilter[] = ["introtilbud", "velkomstrabat"];
+
+/**
+ * Hvor mange aftaler skjuler tilbudsfiltret i den aktuelle liste?
+ *
+ * Forskellen mellem listen med begge tilbudstyper slået til og listen, som den står — de øvrige
+ * filtre (pristype, afregning, betingelser, garantier) gælder i begge. Er begge typer til, er
+ * svaret 0. Ændrer intet ved `filterProducts`; den tælles bare to gange.
+ */
+export function hiddenOfferCount<T extends CompareRow>(rows: T[], f: CompareFilters): number {
+  if (ALL_OFFER_TYPES.every((o) => f.offerTypes.includes(o))) return 0;
+  return filterProducts(rows, { ...f, offerTypes: ALL_OFFER_TYPES }).length - filterProducts(rows, f).length;
+}
+
+/**
+ * »Kun elselskabets egen pris« i adressen (`kun-selskab`), med sidens standard som reserve.
+ *
+ * `kun-selskab=1` slår visningen til, enhver anden værdi (`kun-selskab=0`) slår den fra, og uden
+ * parameter gælder sidens standard (`SITE.defaults.supplierOnly`, udeladt = fra). Kun et valg, der
+ * ikke er standarden, skrives: `supplierOnlyParam` svarer null, når valget ER standarden.
+ */
+export function readSupplierOnly(sp: URLSearchParams, fallback = false): boolean {
+  return sp.has("kun-selskab") ? sp.get("kun-selskab") === "1" : fallback;
+}
+
+export function supplierOnlyParam(value: boolean, fallback = false): string | null {
+  return value === fallback ? null : value ? "1" : "0";
+}
+
 /* ------------------------------------------------------------------ */
 /* Sortering                                                           */
 /* ------------------------------------------------------------------ */
@@ -446,11 +476,17 @@ export function scopeText(
   kind: PriceTypeFilter | null = null,
   /** Filteret »Kun aftaler med oprindelsesgarantier« er slået til — så siger omfanget det. */
   guaranteesOnly = false,
+  /**
+   * Tallene er de VARIGE aftaler (`isLastingDeal`: uden introtilbud, velkomstrabat og betingelse) — så siger
+   * omfanget »uden tilbud og betingelser«. Udeladt = »uden betingelser«, som før: kalderens tal kan rumme tilbud.
+   */
+  lasting = false,
 ): string {
   const n = (v: number) => Math.round(v).toLocaleString("da-DK");
   const periode = periodMonths === 12 ? "" : ` regnet over ${periodMonths} måneder`;
   const what = kind === "variabel" ? "variable elaftaler" : kind === "fast" ? "fastprisaftaler" : "elaftaler";
-  return `af de ${n(offers)} ${what}${guaranteesOnly ? " med oprindelsesgarantier i prisen" : ""} uden betingelser fra ${n(suppliers)} elselskaber uden anmærkninger i ${areaLabel} ved ${n(kwh)} kWh om året${periode}`;
+  const without = lasting ? "uden tilbud og betingelser" : "uden betingelser";
+  return `af de ${n(offers)} ${what}${guaranteesOnly ? " med oprindelsesgarantier i prisen" : ""} ${without} fra ${n(suppliers)} elselskaber uden anmærkninger i ${areaLabel} ved ${n(kwh)} kWh om året${periode}`;
 }
 
 /** Den ene pristype, et filter har ladet stå — eller null, når begge (eller ingen) er med. */
@@ -460,9 +496,17 @@ export function singlePriceType(priceTypes: readonly PriceTypeFilter[] | undefin
 }
 
 /**
- * Omfanget for det, der faktisk sammenlignes: rene aftaler uden betingelse af de pristyper,
- * filtret viser. Åbner sitet på "kun variable", er "billigst" billigst af de variable, og
- * sætningen siger det — den må aldrig tælle fastprisaftaler, læseren ikke kan se.
+ * Omfanget for et superlativ over `rows`: præcis den population, "billigst" (`cheapestBadgeId`) og "typisk"
+ * (`marketReference`) regnes over — rene OG varige aftaler (`isClean && isLastingDeal`: ingen anmærkning, intet
+ * introtilbud, ingen velkomstrabat, ingen betingelse) af de pristyper, filtret viser. Åbner sitet på "kun
+ * variable", er "billigst" billigst af de variable, og sætningen siger det — den må aldrig tælle aftaler, læseren
+ * ikke kan se, eller aftaler, der ikke kan bære mærket.
+ *
+ * Til 1. dec. 2026 talte den også tilbudsaftalerne: 113 mod 98 varige variable aftaler ved hus-130 i DK1, og
+ * OK Højt Forbrug med 500 kr. i velkomstrabat var billigere end aftalen med "Billigst lige nu" — så "billigst af de
+ * 113" var forkert. Alle kaldere (badget i ComparisonProvider og sitesnes sætninger om `cheapestLasting`,
+ * `lasting` og den typiske aftale) beskriver de varige aftaler; en sætning om tilbud medregnet skal bruge
+ * `scopeText` med sine egne tal.
  */
 export function scopeForRows<T extends CompareRow>(
   rows: readonly T[],
@@ -474,9 +518,9 @@ export function scopeForRows<T extends CompareRow>(
 ): string {
   const kind = singlePriceType(priceTypes);
   const pool = rows.filter(
-    (r) => isClean(r) && !r.restricted && (!kind || (r.type === "fixed" ? "fast" : "variabel") === kind) && (!guaranteesOnly || hasOriginGuarantee(r)),
+    (r) => isClean(r) && isLastingDeal(r) && (!kind || (r.type === "fixed" ? "fast" : "variabel") === kind) && (!guaranteesOnly || hasOriginGuarantee(r)),
   );
-  return scopeText(pool.length, new Set(pool.map((r) => r.supplierSlug)).size, areaLabel, kwh, periodMonths, kind, guaranteesOnly);
+  return scopeText(pool.length, new Set(pool.map((r) => r.supplierSlug)).size, areaLabel, kwh, periodMonths, kind, guaranteesOnly, true);
 }
 
 const MONTHS_DA = [
@@ -518,6 +562,84 @@ export function whyNotCheapest(
     return `Fordi aftalen har en betingelse, de fleste læsere ikke opfylder${row.eligibility ? `: ${row.eligibility}` : ""}.`;
   }
   return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Betaling for faktisk forbrug                                        */
+/* ------------------------------------------------------------------ */
+
+/** Selskabets egen afregningsform: kun »Forudbetalt« og »Bagudbetalt« tæller her — »Kombination« og et tomt felt er ingen af delene. */
+function paidAs(paymentType: string | null): "forud" | "bagud" | null {
+  const t = (paymentType ?? "").toLowerCase();
+  if (t.includes("kombination")) return null;
+  if (t.includes("forud")) return "forud";
+  if (t.includes("bagud")) return "bagud";
+  return null;
+}
+
+/** Et aftalenavn til sammenligning: små bogstaver, ét mellemrum mellem ordene, intet foran eller bagved. */
+function nameKey(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+export interface ActualUseAlternative<T extends CompareRow = CompareRow> {
+  /** Selskabets aftale med betaling for faktisk forbrug. */
+  row: T;
+  /** Alternativets hele regning minus rækkens over SAMME periode, i hele kroner. Positiv = alternativet koster mere, 0 = det samme. */
+  extraKr: number;
+}
+
+/**
+ * Den samme slags aftale fra samme selskab, betalt for det faktiske forbrug (3. dec. 2026, ejerens godkendte design).
+ *
+ * I feedet er aconto og faktisk forbrug to aftaler fra samme selskab: Enkel Energis »enkel kvartal« og »Enkel Strøm« er
+ * forudbetalte, og aftalen med betaling for det faktiske forbrug er en anden (»enkel Strøm Plus«, et højere tillæg). Hvor
+ * en side viser én række pr. selskab — dets billigste aftale — ser læseren aldrig, at selskabet også kan betales for det,
+ * der faktisk er brugt. Derfor kan en række, hvis aftale er forudbetalt (»Forudbetalt«), pege på selskabets billigste
+ * sammenlignelige aftale, der betales bagud (»Bagudbetalt«). Sammenlignelig betyder:
+ *
+ *  - samme pristype — et tillæg til spotprisen og en fast pris er ikke den samme aftale;
+ *  - ingen betingelse og ingen intropris — en aftale, de fleste ikke kan få, eller en pris, der ophører, er intet
+ *    alternativ (en kontant velkomstrabat udelukker ikke: den er allerede trukket fra totalen);
+ *  - samme svar på »oprindelsesgarantier i prisen« (`hasOriginGuarantee`) — ellers ville goenergis »go kvartal vind« pege
+ *    på »go måned energi« uden garantier, ikke på »go måned vind«, og læseren med filtret »Kun aftaler med
+ *    oprindelsesgarantier« slået til ville få en aftale uden dem foreslået;
+ *  - ikke fra et selskab, vi fraråder — dér peger vi ikke videre, heller ikke til en anden af selskabets aftaler.
+ *
+ * »Kombination« tæller hverken som række eller som alternativ: kilden siger ikke, om læseren kan vælge at betale alene for
+ * det faktiske forbrug, og panelet siger allerede »Aconto eller faktisk forbrug« om den.
+ *
+ * Har selskabet flere, vælges først i samme aftalefamilie (forfinet 3. dec. 2026): begynder et af
+ * alternativernes navne med rækkens navn (uden hensyn til store og små bogstaver og mellemrum), er det den billigste af
+ * dem — »enkel natur« peger på »enkel natur Plus«, ikke på den billigere »enkel Strøm Plus« uden Naturfondens bidrag, og
+ * »Enkel Strøm« på »enkel Strøm Plus«. Ellers den billigste af alle: »enkel kvartal« → »enkel Strøm Plus«, »Kronborg El
+ * Kvartal« → »Kronborg El Måned«. Ved præcis samme pris afgør listens egen rækkefølge (`sortProducts`).
+ *
+ * `extraKr` er forskellen i hele regningen over perioden (`allInKr`, feedets `estimate.totalInclVat`). Totalen har
+ * allerede en eventuel velkomstrabat trukket fra — på begge sider — så den trækkes aldrig fra igen. `rows` skal være rækker
+ * fra samme svar som `row` (samme forbrug, sted og periode), typisk hele markedet før filtre.
+ *
+ * Null, når rækken ikke er forudbetalt, når vi fraråder selskabet, eller når selskabet ingen sammenlignelig aftale med
+ * betaling bagud har.
+ */
+export function actualUseAlternative<T extends CompareRow>(row: CompareRow, rows: readonly T[]): ActualUseAlternative<T> | null {
+  if (paidAs(row.paymentType) !== "forud") return null;
+  const guarantee = hasOriginGuarantee(row);
+  const candidates = rows.filter(
+    (r) =>
+      r.supplierSlug === row.supplierSlug &&
+      paidAs(r.paymentType) === "bagud" &&
+      r.type === row.type &&
+      !r.restricted &&
+      !hasIntroPrice(r) &&
+      hasOriginGuarantee(r) === guarantee &&
+      r.advisory?.level !== "fraraades",
+  );
+  if (!candidates.length) return null;
+  const family = nameKey(row.productName);
+  const sameFamily = candidates.filter((r) => nameKey(r.productName).startsWith(family));
+  const alt = sortProducts(sameFamily.length ? sameFamily : candidates, "billigst")[0]!;
+  return { row: alt, extraKr: Math.round(alt.allInKr - row.allInKr) };
 }
 
 /* ------------------------------------------------------------------ */

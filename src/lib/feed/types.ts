@@ -121,6 +121,12 @@ export interface FeedSupplierFacts {
     note: string | null;
     sourceUrl: string | null;
     verifiedAt: string | null;
+    /**
+     * Hvor ofte feedet læser garantierne igen hos selskabet, i måneder (markedsføringslovens § 6 c: en
+     * sammenligningstjeneste oplyser, hvordan data holdes ajour). Samme kadence som pr. aftale
+     * (`FeedProductOriginGuarantee.rereadEveryMonths`). Valgfri, så en ældre kopi af kontrakten stadig passer.
+     */
+    rereadEveryMonths?: number;
   };
   ownership: {
     /** null = ukendt. */
@@ -133,7 +139,52 @@ export interface FeedSupplierFacts {
   };
   foundedYear: number | null;
   customers: { count: number; asOf: string; sourceUrl: string } | null;
+  /**
+   * Hvor selskabet hører hjemme: byer og landsdele, hvor det er det lokale eller historiske elselskab,
+   * med kilde og læsedato pr. sted. null = ingen registreret. Valgfri (nyt 2. dec. 2026).
+   */
+  homeArea?: FeedSupplierHomeArea | null;
+  /**
+   * Kreditvilkår fra selskabets egne leveringsbetingelser, med citat, kilde og dato. null = ikke læst —
+   * aldrig »nej«. Valgfri (nyt 2. dec. 2026).
+   */
+  creditTerms?: FeedSupplierCreditTerms | null;
   updatedAt: string | Date;
+}
+
+export interface FeedHomeAreaPlace {
+  /** Stedets slug, som sitene bruger det: "aarhus", "koebenhavn", "jylland" … */
+  slug: string;
+  name: string;
+  kind: "town" | "region";
+  /** Bisætning uden subjekt, sand ifølge kilden: "har hovedsæde i Aarhus" */
+  tie: string;
+  sourceUrl: string;
+  sourceLabel: string;
+  /** Hvem der står bag kilden: selskabet selv, en myndighed, et opslagsværk eller andet (fx en jobportal-profil) */
+  sourceKind: "supplier" | "authority" | "reference" | "other";
+  /** YYYY-MM-DD */
+  readAt: string;
+}
+
+export interface FeedSupplierHomeArea {
+  places: FeedHomeAreaPlace[];
+}
+
+export interface FeedSupplierCreditTerms {
+  /** Laver selskabet kreditvurdering ved tilmelding? null = betingelserne siger det ikke */
+  creditCheck: boolean | null;
+  /** Kan en registrering i et kreditoplysningsbureau afskære en ny kunde? null = betingelserne siger det ikke */
+  bureauBar: boolean | null;
+  /** Sikkerhedsstillelsen højst, i måneder (betaling eller forbrug, som betingelserne skriver det) — null = betingelserne siger det ikke */
+  securityCapMonths: number | null;
+  /** Ordret fra selskabets egne betingelser */
+  quote: string;
+  sourceUrl: string;
+  /** Betingelsernes version eller dato, som de selv skriver den */
+  documentVersion: string | null;
+  /** YYYY-MM-DD */
+  verifiedAt: string;
 }
 
 export interface FeedSupplierRef {
@@ -171,6 +222,29 @@ export interface FeedFee {
   unit: "øre/kWh" | "kr/md" | "kr";
 }
 
+/**
+ * En aftale, hvis pris i feedet er rettet efter selskabets egen side, fordi elpris.dk-indberetningen er
+ * forkert (forældet tillæg, dobbelt indberettet gebyr, forkert enhed). Priser, gebyrer og årspris står med
+ * selskabets beløb; her står, hvad der er rettet, kildens tal og siden, det er læst på. Historikken er kildens.
+ */
+export interface FeedPriceOverride {
+  id: string;
+  /** "energy": tillægget/den faste energipris · "subscription": abonnementet · "fees": gebyrlisten */
+  changed: ("energy" | "subscription" | "fees")[];
+  /** Kildens tal, EKSKL. moms, som rettelsen er skrevet imod */
+  source: {
+    energyOreExVat?: number;
+    subscriptionKrMonthExVat?: number;
+    fees?: { name: string; kind: FeeKind; amountExVat: number; unit: "øre/kWh" | "kr/md" | "kr" }[];
+  };
+  /** Selskabets side, prisen er læst på */
+  sourceUrl: string;
+  /** YYYY-MM-DD */
+  readAt: string;
+  /** Kort dansk grund, sitene må vise */
+  reason: string;
+}
+
 export interface FeedPrices {
   /** Variable: tillæg til spot. Faste: hele energiprisen. */
   energyOreInclVat: number;
@@ -193,6 +267,8 @@ export interface FeedPrices {
    * fristen er læst på og læsedatoen. Valgfri, så en ældre kopi af kontrakten stadig passer.
    */
   signupOverride?: { sourceValidTo: string; sourceUrl: string; readAt: string };
+  /** Sat, når prisen er rettet efter selskabets egen side (se FeedPriceOverride). Valgfri. */
+  priceOverride?: FeedPriceOverride;
 }
 
 export interface FeedSupplierCost {
@@ -236,6 +312,10 @@ export interface FeedProductOriginGuarantee {
   quote: string;
   sourceUrl: string;
   verifiedAt: string;
+  /** Senest her læses posten igen hos selskabet (YYYY-MM-DD). Valgfri. */
+  reviewAt?: string;
+  /** Hvor ofte garantierne læses igen, i måneder (markedsføringslovens § 6 c). Valgfri. */
+  rereadEveryMonths?: number;
 }
 
 export interface FeedProduct {
@@ -635,6 +715,11 @@ export interface FeedSupplierPriceProduct {
    * `prices.validTo`/`prices.signupOverride` i /products.
    */
   signupOverride?: { sourceValidTo: string; sourceUrl: string; readAt: string };
+  /**
+   * Sat, når prisen er rettet efter selskabets egen side (se FeedPriceOverride): `areaPrices`, grupperne og
+   * `fees` står med selskabets beløb, `history` med kildens. Valgfri.
+   */
+  priceOverride?: FeedPriceOverride;
 }
 
 export interface FeedSupplierPricesResponse {
@@ -649,6 +734,47 @@ export interface FeedSupplierPricesResponse {
   };
   supplier: FeedSupplier;
   products: FeedSupplierPriceProduct[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Markedsfakta — /market-facts                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Energinets generelle eldeklaration for ét år, som Energinet selv opgør den. Fordelingen gælder strømmen,
+ * der IKKE er solgt med oprindelsesgarantier; Energinet lægger ikke kategorierne sammen til en VE-andel, og
+ * det skal sitene heller ikke.
+ */
+export interface FeedGeneralDeclaration {
+  year: number;
+  /** Brændselsfordelingen i procent */
+  fuelMixPct: {
+    waterWindSun: number;
+    biomassAndBioWaste: number;
+    nuclear: number;
+    naturalGas: number;
+    oilAndFossilWaste: number;
+    coalAndLignite: number;
+  };
+  co2GPerKwh: number;
+  /** Drivhusgasser i alt, CO₂-ækvivalenter */
+  co2eGPerKwh: number;
+  previousYear: { year: number; co2GPerKwh: number };
+  /** Andelen af elsalget efter individuelle deklarationer (med oprindelsesgarantier), procent */
+  individualSharePct: number;
+  consumptionTwh: number;
+  individualTwh: number;
+  generalTwh: number;
+  sources: { label: string; url: string }[];
+  /** YYYY-MM-DD */
+  readAt: string;
+  /** YYYY-MM-DD — så er en nyere deklaration sandsynligvis udkommet */
+  reviewAt: string;
+}
+
+export interface FeedMarketFactsResponse {
+  meta: { generatedAt: string; note: string };
+  generalDeclaration: FeedGeneralDeclaration;
 }
 
 /* ------------------------------------------------------------------ */

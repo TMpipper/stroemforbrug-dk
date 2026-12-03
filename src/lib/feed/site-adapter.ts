@@ -44,6 +44,21 @@ export interface SiteAdapter {
      * false: de står i HTML'en, sammenfoldet). Begrundelserne står ens på alle søstre.
      */
     advisedLazy?: boolean;
+    /**
+     * Linjen »N aftaler med introtilbud eller velkomstrabat er skjult — vis dem« i værktøjslinjen, når
+     * sidens standard skjuler en tilbudstype (`filters.offerTypes` uden begge typer) og filtret faktisk
+     * skjuler noget (udeladt = false: ingen linje, HTML'en er som før). Til et site, der åbner listen
+     * uden tilbud: læseren skal kunne se, at billigere rabataftaler er taget ud, og slå dem til.
+     */
+    hiddenOffersNotice?: boolean;
+    /**
+     * Listen åbner med »Kun elselskabets egen pris (tillæg, abonnement og gebyrer)« slået til (udeladt =
+     * false: hele regningen, som før). Første gengivelse — den byggede HTML — bruger standarden, så der er
+     * intet glimt af hele regningen. Adressen vinder: `kun-selskab=0` slår den fra, `kun-selskab=1` til, og
+     * kun et valg, der ikke er standarden, skrives i adressen. En side kan give `initialSupplierOnly` til
+     * InteractiveFeed/ComparisonShell. Elselskab.dk: true (ejeren, 1. dec. 2026).
+     */
+    supplierOnly?: boolean;
     filters?: {
       priceTypes?: ("fast" | "variabel")[];
       settlementTypes?: ("faktisk" | "aconto")[];
@@ -120,6 +135,13 @@ export interface WidgetCopy {
   /** Rækkens ene linje om et introtilbud: hvornår det slutter, og hvad aftalen koster bagefter. */
   afterIntroShort: (v: { until: string; prices: { energy: string; kind: "tillæg" | "elpris"; subscription: string } | null }) => string;
   introUnknownSuccessor: string;
+  /**
+   * Under »Afregning« i »Vis detaljer« på en forudbetalt aftale (3. dec. 2026): selskabets sammenlignelige aftale med
+   * betaling for faktisk forbrug (`actualUseAlternative` i el-feed-compare). `amount` er forskellen i hele regningen over
+   * perioden, færdigformateret uden fortegn; `direction` siger, om alternativet koster mere ("more"), mindre ("less") eller
+   * det samme ("same" — så er `amount` null). `period` er »om året« eller »over 6 måneder«. Kun i panelet, aldrig på rækken.
+   */
+  actualUse: (v: { supplier: string; product: string; amount: string | null; direction: "more" | "less" | "same"; period: string }) => string;
   /** Foran begrundelsen på en række, der er billigere end den med "Billigst lige nu". */
   whyNotLead: string;
   /** Forklaringen øverst i blokken med frarådede selskaber (før linket). */
@@ -127,6 +149,12 @@ export interface WidgetCopy {
   /** Filterpanelet (selve knapperne og etiketterne er fælles, `data-shared-label`): noten under periodevalget og den sidste sætning nederst. */
   periodNote: string;
   filterAdvisoryNote: string;
+  /**
+   * Værktøjslinjens linje om tilbud, sidens standard skjuler (kun med `defaults.hiddenOffersNotice`):
+   * sætningen før tankestregen og knappens tekst. `count` er færdigformateret; `one` er true ved præcis én aftale.
+   */
+  offersHidden: (v: { count: string; one: boolean }) => string;
+  offersHiddenShow: string;
   /**
    * De fremhævede kort (components/featured/): sætningen efter "Annonce: …" (selve mærket er
    * lovpligtigt og fælles). `featuredBelowLead` står foran `featuredSorted`, når sammenligningen

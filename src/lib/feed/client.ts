@@ -33,6 +33,7 @@ import type {
   FeedAdvisoriesResponse,
   FeedCampaignsResponse,
   FeedAfgifterResponse,
+  FeedMarketFactsResponse,
   FeedChangeKind,
   FeedChangesResponse,
   FeedCo2Response,
@@ -278,6 +279,9 @@ export const elFeed = {
   /** De landsdækkende led oveni spot og nettarif på en dag: elafgift, Energinet, moms — med kilde, og kommende skift. */
   afgifter: (p: { date?: string } = {}) =>
     get<FeedAfgifterResponse>("/api/v1/afgifter", p, [FEED_TAGS.rates]),
+
+  /** Markedsfakta med kilde og dato: Energinets generelle eldeklaration (brændselsfordeling, CO₂, andel solgt med garantier). */
+  marketFacts: () => get<FeedMarketFactsResponse>("/api/v1/market-facts", {}, [FEED_TAGS.all]),
 
   /**
    * Markedets pris pr. måned i netområdet, øre/kWh inkl. moms: fladt gennemsnit over månedens
