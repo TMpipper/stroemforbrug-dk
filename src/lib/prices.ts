@@ -20,7 +20,7 @@
 import { cache } from "react";
 import { elFeed, type Place } from "./feed/client";
 import { VAT_FACTOR, basisSentence, formatMarginal, marginalFromFeed, type MarginalPrice } from "./feed/marginal";
-import { cheapestBadgeId, fromFeed, isClean, isLastingDeal, marketReference, scopeText } from "./feed/compare";
+import { cheapestBadgeId, fromFeed, isClean, isLastingDeal, marketReference, scopeText, sortProducts } from "./feed/compare";
 import type { FeedEstimateProduct, FeedEstimateResponse } from "./feed/types";
 import { goSlugFor } from "./partners";
 import { getToday, type TodayPrices } from "./hourly-today";
@@ -137,13 +137,14 @@ function dealMarketFrom(region: Region, kwh: number, res: FeedEstimateResponse, 
   const ref = marketReference(rows);
   const bestId = cheapestBadgeId(rows);
   const best = bestId ? items.find((p) => p.slug === bestId) ?? null : null;
-  // Partnerne: rene, varige aftaler fra selskaber med /go/-aftale, billigste først (rows er allerede sorteret efter pris).
-  const partnerRows = clean.filter((r) => goSlugFor(r.supplierSlug));
+  // Partnerne: rene, varige aftaler fra selskaber med /go/-aftale, billigste først — i listens egen rækkefølge, så to
+  // aftaler til præcis samme pris afgøres som badget »Billigst lige nu« (Trustpilot, så navn), aldrig af feedets orden.
+  const partnerRows = sortProducts(clean.filter((r) => goSlugFor(r.supplierSlug)), "billigst");
   const partnerBest = partnerRows[0] ? items.find((p) => p.slug === partnerRows[0].id) ?? null : null;
   const cheapestPartner: CheapestPartner | null = partnerBest
     ? {
         ...cheapestFrom(partnerBest, kwh, marginal),
-        goSlug: goSlugFor(partnerBest.supplier.slug)!,
+        goSlug: goSlugFor(partnerBest.supplier.slug, partnerBest.slug)!,
         rankInMarket: clean.findIndex((r) => r.id === partnerBest.slug) + 1,
         tiedWithCheapest: !!best && Math.round(best.estimate.totalInclVat) === Math.round(partnerBest.estimate.totalInclVat),
         partnerScope: `af de ${new Set(partnerRows.map((r) => r.supplierSlug)).size} elselskaber uden anmærkning, vi har en aftale med, ved ${kwh.toLocaleString("da-DK")} kWh om året i ${areaLabel}`,
@@ -178,7 +179,7 @@ function cheapestFrom(p: FeedEstimateProduct, kwh: number, m: MarginalPrice): Ch
     supplierName: p.supplier.name,
     logoUrl: localLogoUrl(p.supplier.logoUrl),
     productName: p.name,
-    goSlug: goSlugFor(p.supplier.slug),
+    goSlug: goSlugFor(p.supplier.slug, p.slug),
     spotBased,
     allInKr: p.estimate.totalInclVat,
     allInKrPerKwh: roundOre(p.estimate.totalInclVat / kwh),
