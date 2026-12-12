@@ -144,6 +144,8 @@ export interface WidgetCopy {
   actualUse: (v: { supplier: string; product: string; amount: string | null; direction: "more" | "less" | "same"; period: string }) => string;
   /** Foran begrundelsen på en række, der er billigere end den med "Billigst lige nu". */
   whyNotLead: string;
+  /** Samme indledning, når den billigste række bærer elbilmærket (`label` = »Billigst fra 6.000 kWh«) i stedet. */
+  whyNotLeadEv: (p: { label: string }) => string;
   /** Forklaringen øverst i blokken med frarådede selskaber (før linket). */
   advisedIntro: string;
   /** Filterpanelet (selve knapperne og etiketterne er fælles, `data-shared-label`): noten under periodevalget og den sidste sætning nederst. */
