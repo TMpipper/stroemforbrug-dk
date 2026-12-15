@@ -21,7 +21,7 @@ export const PARTNERS: Record<string, string> = {
 
 /**
  * Aftalelinks: feedets produktslug → selskabets feed-slug, for aftaler med deres egen /go/-række hos redirectoren, så
- * knappen ved netop den aftale lander på selskabets bestilling af den (Enkel Energi, 11. dec. 2026). /go/-slugget ER
+ * knappen ved netop den aftale lander på selskabets bestilling af den (Enkel Energi 11. dec., Ebbefos 15. dec. 2026). /go/-slugget ER
  * produktslugget; hvor det lander, står kun hos redirectoren. Selskabet skal også stå i PARTNERS.
  */
 export const PRODUCT_LINKS: Record<string, string> = {
@@ -30,6 +30,10 @@ export const PRODUCT_LINKS: Record<string, string> = {
   "enkel-stroem-plus": "enkel-energi",
   "enkel-natur": "enkel-energi",
   "enkel-natur-plus": "enkel-energi",
+  // Ebbefos: én /go/-række pr. aftale fra 15. dec. 2026 (ACE Conversions offer 41, url_id 29/28/30).
+  "ebbefos-energihandel-bare-stroem": "ebbefos-energihandel",
+  "ebbefos-energihandel-lavt-forbrug": "ebbefos-energihandel",
+  "ebbefos-energihandel-stroem": "ebbefos-energihandel",
 };
 
 export const PARTNER_GO_SLUGS = new Set([...Object.keys(PARTNERS), ...Object.keys(PRODUCT_LINKS)]);
