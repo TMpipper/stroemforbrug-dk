@@ -18,7 +18,7 @@ import { withCurrentYear } from "@/lib/format";
 // Fontene ligger i repoet (variable woff2, latin-subset, SIL OFL) fra @fontsource-variable: outfit 5.3.1.
 // next/font/google hentede dem fra Google under hvert build, og et fejlet hent stoppede bygget (Elselskaber.dk, 14.–15. dec. 2026).
 const outfit = localFont({
-  src: "./fonts/outfit-latin-wght-normal.woff2",
+  src: "../fonts/outfit-latin-wght-normal.woff2",
   variable: "--font-outfit",
   display: "optional",
   weight: "100 900",
