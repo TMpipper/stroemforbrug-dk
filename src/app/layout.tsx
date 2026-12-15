@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
@@ -15,7 +15,14 @@ import GoogleTag from "@/components/GoogleTag";
 import AppClickTracker from "@/components/app-promo/AppClickTracker";
 import { withCurrentYear } from "@/lib/format";
 
-const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", display: "optional", adjustFontFallback: true });
+// Fontene ligger i repoet (variable woff2, latin-subset, SIL OFL) fra @fontsource-variable: outfit 5.3.1.
+// next/font/google hentede dem fra Google under hvert build, og et fejlet hent stoppede bygget (Elselskaber.dk, 14.–15. dec. 2026).
+const outfit = localFont({
+  src: "./fonts/outfit-latin-wght-normal.woff2",
+  variable: "--font-outfit",
+  display: "optional",
+  weight: "100 900",
+});
 
 /**
  * Hele sitet er ISR: priserne kommer fra el-feed, og den laveste revalidate i layout/side gælder
