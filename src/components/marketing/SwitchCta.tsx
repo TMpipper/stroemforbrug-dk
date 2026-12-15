@@ -9,7 +9,7 @@ interface Props {
 }
 
 /**
- * "Billigste elaftale ved X kWh" — feedets hele marked, aldrig vores syv partnere.
+ * "Billigste elaftale ved X kWh" — feedets hele marked, aldrig kun vores partnere.
  *
  * Superlativet står med sit omfang i samme sætning (scopeText), badge kun på rene, varige
  * aftaler, og en knap kun når selskabet er partner. Hele regningen (all-in) mod hele regningen

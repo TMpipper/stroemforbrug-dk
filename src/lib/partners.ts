@@ -16,6 +16,7 @@ export const PARTNERS: Record<string, string> = {
   goenergi: "goenergi", // aftale 12. oktober 2026 (Trackwise offer 33)
   ebbefos: "ebbefos-energihandel", // aftale 30. oktober 2026 (ACE Conversions offer 41)
   enkel: "enkel-energi", // direkte aftale 11. december 2026 (prøveperiode på tre måneder); lander på kvartalsaftalen
+  karnfull: "karnfull-energi", // aftale 15. december 2026 (ACE Conversions offer 34)
 };
 
 /**
