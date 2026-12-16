@@ -753,3 +753,187 @@ export function resultSummary(shown: number, total: number, kwh: number, periodM
   const periode = periodMonths === 12 ? "12 måneder" : `${periodMonths} måneder`;
   return `Viser ${n(shown)} af ${n(total)} elaftaler for ${n(kwh)} kWh om året, regnet over ${periode}.`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Elbil: forbruget og mærket »Billigst fra 6.000 kWh«                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Elbilens forbrug i sammenligningen: feedets boligtype »Hus op til 200 kvm (ca. 8.000 kWh/år)« fra /api/v1/presets
+ * (3. dec. 2026). »Har du elbil?« (FeedToolbar) sætter forbruget hertil, og elbilsiderne åbner på den. Tallet bor i
+ * feedets preset — aldrig her.
+ */
+export const EV_PRESET = "hus-200";
+/** Sammenligningens almindelige boligtype (ComparisonShell's standard): hvor »Har du elbil?« vender tilbage til på en side, der åbnede med elbil. */
+export const STANDARD_PRESET = "hus-130";
+
+export type EvRegion = "DK1" | "DK2";
+
+export interface EvBadgeRange {
+  /** Laveste forbrug, mærket gælder fra (kWh om året). */
+  fromKwh: number;
+  /** Højeste forbrug, mærket gælder til (kWh om året). */
+  toKwh: number;
+  /** Afstanden mellem de forbrug, der regnes ved. */
+  stepKwh: number;
+  /** Landsdelene. Mærket kræver, at aftalen vinder i dem alle. */
+  regions: readonly EvRegion[];
+}
+
+/**
+ * Elbilmærkets område — ÉT sted; ingen af tallene skrives andre steder. Ejerens valg 3. dec. 2026 (aftalen med Enkel
+ * Energi): mærket hedder »Billigst fra 6.000 kWh« og sidder på den aftale, der er nr. 1 blandt de rene, varige, variable
+ * aftaler ved HVERT forbrug fra 6.000 til 25.000 kWh om året i trin af 500 kWh — i både DK1 og DK2. Vinder en anden
+ * aftale ved bare ét af de 78 punkter, eller deler to aftalerne mellem sig, har ingen mærket.
+ */
+export const EV_BADGE_RANGE = { fromKwh: 6000, toKwh: 25000, stepKwh: 500, regions: ["DK1", "DK2"] } as const satisfies EvBadgeRange;
+
+/** Mærkets nøgle (`data-badge`), som sitet kender den fra sine egne mærker. */
+export const EV_BADGE_KEY = "billigst-elbil";
+
+/** Hvert forbrug, mærket regnes ved: 6.000, 6.500, … 25.000 kWh (39 i alt). */
+export function evBadgeSteps(range: EvBadgeRange = EV_BADGE_RANGE): number[] {
+  const out: number[] = [];
+  for (let k = range.fromKwh; k <= range.toKwh; k += range.stepKwh) out.push(k);
+  if (out[out.length - 1] !== range.toKwh) out.push(range.toKwh);
+  return out;
+}
+
+/** Kun endepunkterne — det, en side regner ved hver rendering (se `evBadgeHolder`). */
+export function evBadgeEndpoints(range: EvBadgeRange = EV_BADGE_RANGE): number[] {
+  return [range.fromKwh, range.toKwh];
+}
+
+const nDa = (v: number) => Math.round(v).toLocaleString("da-DK");
+
+/** »Billigst fra 6.000 kWh« — regnet af området, aldrig skrevet. */
+export function evBadgeLabel(range: EvBadgeRange = EV_BADGE_RANGE): string {
+  return `Billigst fra ${nDa(range.fromKwh)} kWh`;
+}
+
+/** Ét marked (én landsdel, ét forbrug), som feedets /estimate svarer med det — til `evBadgeHolder`. */
+export interface EvBadgeMarket<T extends CompareRow = CompareRow> {
+  region: EvRegion;
+  kwh: number;
+  /** Skal være 12: mærket er en pris om året. */
+  periodMonths: number;
+  rows: readonly T[];
+  /** Feedets `meta.generatedAt`. Den ældste bliver mærkets dato. */
+  generatedAt?: string | null;
+}
+
+export interface EvBadgeHolder {
+  id: string;
+  productName: string;
+  supplierSlug: string;
+  supplierName: string;
+  /** Forskellige aftaler (rene, varige, variable), mærket er regnet over i alle de tjekkede markeder. */
+  offers: number;
+  /** Deres selskaber. */
+  suppliers: number;
+  /** De forbrug, der faktisk er tjekket (alle trin eller kun endepunkterne). */
+  checkedKwh: number[];
+  /** Den ældste `generatedAt` blandt markederne, eller null. */
+  asOf: string | null;
+}
+
+/** Aftalerne, mærket regnes over i ét marked: rene (ingen anmærkning), varige (intet tilbud, ingen betingelse) og variable. */
+export function evBadgePool<T extends CompareRow>(rows: readonly T[]): T[] {
+  return rows.filter((r) => isClean(r) && isLastingDeal(r) && r.type === "variable");
+}
+
+/**
+ * Hvem bærer »Billigst fra 6.000 kWh«? Den aftale, der er nr. 1 (`cheapestBadgeId`: pris, så Trustpilot fra 50 anmeldelser,
+ * så navnet) blandt de rene, varige, variable aftaler i HVERT marked — ellers null.
+ *
+ * `kwh` er de forbrug, der skal være tjekket (standard: alle `evBadgeSteps`). Mangler et marked for et af dem i en af
+ * landsdelene, eller dækker et marked ikke 12 måneder, er svaret null: et mærke, vi ikke har regnet, findes ikke.
+ *
+ * Feedets pris for en varig aftale er (næsten) lineær i forbruget — abonnement + kWh × (spot + tillæg + afgifter) — så
+ * en aftale, der vinder ved begge endepunkter, vinder også imellem, når alle aftalerne er lineære. Det er de IKKE altid:
+ * en aftale med forbrugstrin (fx et lavere tillæg eller et andet abonnement over en grænse) kan underbyde midt i
+ * området (testen »forbrugstrin« viser det). Derfor må en side nøjes med endepunkterne (`kwh: evBadgeEndpoints()`, fire
+ * opslag) KUN når hele trinrækken (`evBadgeSteps`, 78 opslag) køres et andet sted mod det levende feed — sitets audit —
+ * og fejler bygningen, hvis de to svar er forskellige.
+ */
+export function evBadgeHolder<T extends CompareRow>(
+  markets: readonly EvBadgeMarket<T>[],
+  opts: { range?: EvBadgeRange; kwh?: readonly number[] } = {},
+): EvBadgeHolder | null {
+  const range = opts.range ?? EV_BADGE_RANGE;
+  const need = opts.kwh ?? evBadgeSteps(range);
+  if (!need.length || !range.regions.length) return null;
+  if (need.some((k) => k < range.fromKwh || k > range.toKwh)) return null;
+  let holder: T | null = null;
+  const ids = new Set<string>();
+  const suppliers = new Set<string>();
+  let asOf: string | null = null;
+  for (const region of range.regions) {
+    for (const kwh of need) {
+      const m = markets.find((x) => x.region === region && x.kwh === kwh);
+      if (!m || m.periodMonths !== 12) return null;
+      const pool = evBadgePool(m.rows);
+      const win = cheapestBadgeId(pool);
+      if (!win) return null;
+      if (holder === null) holder = pool.find((r) => r.id === win)!;
+      else if (win !== holder.id) return null;
+      for (const r of pool) {
+        ids.add(r.id);
+        suppliers.add(r.supplierSlug);
+      }
+      if (m.generatedAt && (asOf === null || m.generatedAt < asOf)) asOf = m.generatedAt;
+    }
+  }
+  if (!holder) return null;
+  return {
+    id: holder.id,
+    productName: holder.productName,
+    supplierSlug: holder.supplierSlug,
+    supplierName: holder.supplierName,
+    offers: ids.size,
+    suppliers: suppliers.size,
+    checkedKwh: [...need],
+    asOf,
+  };
+}
+
+/** Den danske dato (Europe/Copenhagen) for et ISO-tidspunkt: »3. december 2026«. */
+function copenhagenDateOf(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return danishDate(iso);
+  return danishDate(d.toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" }));
+}
+
+/** »DK1 og DK2« */
+function regionList(regions: readonly EvRegion[]): string {
+  return regions.length <= 1 ? (regions[0] ?? "") : `${regions.slice(0, -1).join(", ")} og ${regions[regions.length - 1]}`;
+}
+
+/**
+ * Mærkets omfang som én sætningsdel, der står i SAMME element som mærket: »af de 101 variable elaftaler uden tilbud og
+ * betingelser fra 40 elselskaber uden anmærkninger ved ethvert forbrug fra 6.000 til 25.000 kWh om året i DK1 og DK2,
+ * opgjort 3. december 2026«.
+ */
+export function evBadgeScope(holder: EvBadgeHolder, range: EvBadgeRange = EV_BADGE_RANGE): string {
+  const dato = holder.asOf ? `, opgjort ${copenhagenDateOf(holder.asOf)}` : "";
+  return `af de ${nDa(holder.offers)} variable elaftaler uden tilbud og betingelser fra ${nDa(holder.suppliers)} elselskaber uden anmærkninger ved ethvert forbrug fra ${nDa(range.fromKwh)} til ${nDa(range.toKwh)} kWh om året i ${regionList(range.regions)}${dato}`;
+}
+
+/** Mærket, som sammenligningen får det (InteractiveFeed `evBadge`): aftalen, teksten og omfanget. */
+export interface EvBadge {
+  id: string;
+  label: string;
+  scope: string;
+}
+
+export function evBadgeFor(holder: EvBadgeHolder, range: EvBadgeRange = EV_BADGE_RANGE): EvBadge {
+  return { id: holder.id, label: evBadgeLabel(range), scope: evBadgeScope(holder, range) };
+}
+
+/**
+ * Står mærket på listen lige nu? Kun ved hele regningen over 12 måneder og et forbrug inden for området: mærket er en
+ * påstand om årsprisen fra 6.000 kWh, og under det forbrug er en anden aftale billigst.
+ */
+export function evBadgeApplies(view: { kwh: number; periodMonths: number; supplierOnly?: boolean }, range: EvBadgeRange = EV_BADGE_RANGE): boolean {
+  return view.periodMonths === 12 && !view.supplierOnly && view.kwh >= range.fromKwh && view.kwh <= range.toKwh;
+}
