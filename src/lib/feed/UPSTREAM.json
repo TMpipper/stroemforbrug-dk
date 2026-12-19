@@ -1,12 +1,12 @@
 {
   "repo": "TMpipper/el-feed",
   "path": "examples/site",
-  "commit": "a4676e9b77ed1eec281d896c68b1d17757005d47",
+  "commit": "be0bcf3b13f61ac3794891d504c423f8d01349ad",
   "files": {
-    "src/lib/feed/types.ts": "edf73a64c176d47daf1d373c9733de419a05de10317dfa53f9c336f42538463c",
-    "src/lib/feed/compare.ts": "28743146dcbd8137765d9837cb836bb8843d8e4b08be50c1c26cab4b6c37886f",
+    "src/lib/feed/types.ts": "fe8c4233a66a778dd2f999fcfb27f2d7aa8527cdd399406ccea322ae9400af98",
+    "src/lib/feed/compare.ts": "82fc13e674971e79ee28089704a14a9223497fe49898b978e4d246ac8d1b72bb",
     "src/lib/feed/client.ts": "e70254ce5d927bf67a2194b9b1cc94935b7bd942e733204894641a38c50968b0",
-    "src/lib/feed/site-adapter.ts": "97404c1ba1632c9e7c0d4bd21d7af09b787c3d23df014fc44bba0d8e9cf09602",
+    "src/lib/feed/site-adapter.ts": "a12982707f6594ef7bef841c9dfe24c7b711bbcc847be5fa7bbde08c22a65ead",
     "src/lib/feed/marginal.ts": "0153ed6cc181dab6acb9080b136a21d68692b5d0a34f0dfa43efe07cfcf49af3",
     "src/lib/feed/app-promo.ts": "a1393ebb949d333299f84fc7920fdd13c6217121c7ffd3f662d5540d1a00dd6c",
     "src/components/featured/CampaignBar.tsx": "c682c12d490385b0d6f2733c8fcfed57cabe400079fd97e8522ad1fd640b08b1",
