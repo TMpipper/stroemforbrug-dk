@@ -229,17 +229,34 @@ export interface FeedFee {
  */
 export interface FeedPriceOverride {
   id: string;
-  /** "energy": tillægget/den faste energipris · "subscription": abonnementet · "fees": gebyrlisten */
-  changed: ("energy" | "subscription" | "fees")[];
+  /**
+   * "energy": tillægget/den faste energipris · "subscription": abonnementet · "fees": gebyrlisten ·
+   * "paymentMethods": betalingsformerne (kun den billigste tæller i `paymentFeesKrYearInclVat`)
+   */
+  changed: ("energy" | "subscription" | "fees" | "paymentMethods")[];
   /** Kildens tal, EKSKL. moms, som rettelsen er skrevet imod */
   source: {
     energyOreExVat?: number;
     subscriptionKrMonthExVat?: number;
     fees?: { name: string; kind: FeeKind; amountExVat: number; unit: "øre/kWh" | "kr/md" | "kr" }[];
+    /** Betalingsformerne med gebyr pr. betaling */
+    paymentMethods?: { name: string; feeKrExVat: number }[];
   };
   /** Selskabets side, prisen er læst på */
   sourceUrl: string;
   /** YYYY-MM-DD */
+  readAt: string;
+  /** Kort dansk grund, sitene må vise */
+  reason: string;
+}
+
+/** Links rettet til selskabets egen side, fordi de indberettede ikke virker. */
+export interface FeedLinkOverride {
+  id: string;
+  changed: ("order" | "readMore" | "fees")[];
+  /** Kildens links, som rettelsen er skrevet imod */
+  source: { order?: string | null; readMore?: string | null; fees?: string | null };
+  /** YYYY-MM-DD — dagen, de rettede links svarede */
   readAt: string;
   /** Kort dansk grund, sitene må vise */
   reason: string;
@@ -375,9 +392,11 @@ export interface FeedProduct {
   /**
    * Hvor aftalen kommer fra. "elpris": indberettet til Forsyningstilsynets portal, som alt
    * andet. "partner": et tilbud, selskabet giver via sitets eget link — vilkårene er læst på
-   * selskabets tilbudsside (`offerUrl`), ikke på elpris.dk. Skal mærkes på siden.
+   * selskabets tilbudsside (`offerUrl`), ikke på elpris.dk. Skal mærkes på siden. "selskab": et offentligt tilbud fra
+   * selskabets egen side (`offerUrl`), som ikke er indberettet til elpris.dk — det gives ikke kun via sitets link og
+   * mærkes derfor ikke »via os« (8. dec. 2026).
    */
-  origin: "elpris" | "partner";
+  origin: "elpris" | "partner" | "selskab";
   offerUrl: string | null;
   /**
    * Sidste dag med intropris, regnet fra i dag — for et introtilbud med kendt efterfølger.
@@ -389,6 +408,8 @@ export interface FeedProduct {
   fees: FeedFee[];
   supplierCost: FeedSupplierCost;
   links: { order: string | null; readMore: string | null; fees: string | null };
+  /** Sat, når et indberettet link ikke virker og er rettet til selskabets egen side (data/link-overrides.ts). Valgfri. */
+  linkOverride?: FeedLinkOverride;
   verification: {
     status: VerificationStatus;
     lastVerifiedAt: string | Date | null;
@@ -696,9 +717,11 @@ export interface FeedSupplierPriceProduct {
   /** Kildens egen erklæring. Alle produkter på elpris.dk melder den samme generelle deklaration. */
   sustainableShare: number | null;
   energySources: Record<string, number> | null;
-  origin: "elpris" | "partner";
+  origin: "elpris" | "partner" | "selskab";
   fees: FeedFee[];
   links: { order: string | null; readMore: string | null; fees: string | null };
+  /** Sat, når et indberettet link ikke virker og er rettet til selskabets egen side (data/link-overrides.ts). Valgfri. */
+  linkOverride?: FeedLinkOverride;
   verification: { status: VerificationStatus; lastVerifiedAt: string | Date | null };
   firstSeenAt: string | Date;
   /** Seneste prisændring på tværs af netområder. */
@@ -1465,7 +1488,7 @@ export interface FeedProductChange extends FeedChangeBase {
   kind: "product-added" | "product-removed";
   productType: ProductType;
   introOffer: boolean;
-  origin: "elpris" | "partner";
+  origin: "elpris" | "partner" | "selskab";
   /** Sidste dag, produktet blev set hos kilden (kun product-removed). */
   lastSeenAt: string | Date | null;
 }
@@ -2849,6 +2872,10 @@ export interface FeedCampaign {
   altValueKr: number | null;
   /** Kun freeFees (ellers null): hvad er gratis, hvor længe, og prisen efter perioden. */
   freeFeesDetail: FeedCampaignFreeFeesDetail | null;
+  /** En rabat pr. kWh i øre, som selskabet skriver den (fx en laderabat); står i `sourceQuote`. Ellers null. */
+  perKwhOre: number | null;
+  /** »elbil«: en fordel til elbilejere (elbilkortet på sitenes elbil- og ladeboksider). Null = alle elkunder. */
+  audience: "elbil" | null;
   payout: FeedCampaignPayout;
   /** Selskabets egne ord om udbetalingen, uden cifre. */
   payoutWording: string;
